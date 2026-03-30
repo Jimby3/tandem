@@ -33,6 +33,13 @@ const { io, userSockets } = initSocketIO(server);
 app.set('io', io);
 app.set('userSockets', userSockets);
 
+// ── Request logging ─────────────────────────────────────────────────────────
+
+app.use((req, _res, next) => {
+  console.log(`[req] ${req.method} ${req.url}`);
+  next();
+});
+
 // ── Routes ───────────────────────────────────────────────────────────────────
 
 app.get('/health', (_req, res) => {
