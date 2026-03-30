@@ -6,6 +6,8 @@ import bodyParser from 'body-parser';
 import { config } from './config/env.js';
 import { initSocketIO } from './config/socketio.js';
 import authRouter from './routes/auth.js';
+import activitiesRouter from './routes/activities.js';
+import scoresRouter from './routes/scores.js';
 import { errorHandler } from './middleware/auth.js';
 
 // ── Express app ──────────────────────────────────────────────────────────────
@@ -32,6 +34,7 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/auth', authRouter);
+app.use('/scores', scoresRouter);
 
 // ── Error handler (must be last) ─────────────────────────────────────────────
 
