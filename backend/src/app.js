@@ -8,6 +8,7 @@ import { initSocketIO } from './config/socketio.js';
 import authRouter from './routes/auth.js';
 import activitiesRouter from './routes/activities.js';
 import scoresRouter from './routes/scores.js';
+import scheduleRouter from './routes/schedule.js';
 import { errorHandler } from './middleware/auth.js';
 
 // ── Express app ──────────────────────────────────────────────────────────────
@@ -36,6 +37,7 @@ app.get('/health', (_req, res) => {
 app.use('/auth', authRouter);
 app.use('/activities', activitiesRouter);
 app.use('/scores', scoresRouter);
+app.use('/schedule', scheduleRouter);
 
 // ── Error handler (must be last) ─────────────────────────────────────────────
 
