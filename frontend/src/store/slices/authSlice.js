@@ -62,11 +62,11 @@ const authSlice = createSlice({
     builder.addCase(login.fulfilled, (state, action) => {
       state.loading = false;
       state.token = action.payload.token;
-      state.userId = action.payload.userId;
-      state.username = action.payload.username;
+      state.userId = action.payload.user?.id ?? action.payload.userId;
+      state.username = action.payload.user?.username ?? action.payload.username;
       localStorage.setItem('token', action.payload.token);
-      localStorage.setItem('userId', action.payload.userId);
-      localStorage.setItem('username', action.payload.username);
+      localStorage.setItem('userId', state.userId);
+      localStorage.setItem('username', state.username);
     });
     builder.addCase(login.rejected, (state, action) => {
       state.loading = false;
@@ -80,11 +80,11 @@ const authSlice = createSlice({
     builder.addCase(register.fulfilled, (state, action) => {
       state.loading = false;
       state.token = action.payload.token;
-      state.userId = action.payload.userId;
-      state.username = action.payload.username;
+      state.userId = action.payload.user?.id ?? action.payload.userId;
+      state.username = action.payload.user?.username ?? action.payload.username;
       localStorage.setItem('token', action.payload.token);
-      localStorage.setItem('userId', action.payload.userId);
-      localStorage.setItem('username', action.payload.username);
+      localStorage.setItem('userId', state.userId);
+      localStorage.setItem('username', state.username);
     });
     builder.addCase(register.rejected, (state, action) => {
       state.loading = false;
