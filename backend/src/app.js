@@ -9,6 +9,10 @@ import authRouter from './routes/auth.js';
 import activitiesRouter from './routes/activities.js';
 import scoresRouter from './routes/scores.js';
 import scheduleRouter from './routes/schedule.js';
+import rememberRouter from './routes/remember.js';
+import tagsRouter from './routes/tags.js';
+import notificationsRouter from './routes/notifications.js';
+import suggestionsRouter from './routes/suggestions.js';
 import { errorHandler } from './middleware/auth.js';
 
 // ── Express app ──────────────────────────────────────────────────────────────
@@ -38,6 +42,10 @@ app.use('/auth', authRouter);
 app.use('/activities', activitiesRouter);
 app.use('/scores', scoresRouter);
 app.use('/schedule', scheduleRouter);
+app.use('/remember', rememberRouter);
+app.use('/tags', tagsRouter);
+app.use('/notifications', notificationsRouter);
+app.use('/suggestions', suggestionsRouter);
 
 // ── Error handler (must be last) ─────────────────────────────────────────────
 
