@@ -2,10 +2,12 @@
   "name": "tandem-backend",
   "version": "0.1.0",
   "description": "Tandem app — Node.js/Express API server",
+  "type": "module",
   "main": "src/app.js",
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
+    "migrate": "node src/db/migrate.js",
     "test": "jest --runInBand"
   },
   "dependencies": {
