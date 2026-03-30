@@ -5,6 +5,7 @@ import bodyParser from 'body-parser';
 
 import { config } from './config/env.js';
 import { initSocketIO } from './config/socketio.js';
+import { autoCompleteSchedules } from './services/scheduleService.js';
 import authRouter from './routes/auth.js';
 import activitiesRouter from './routes/activities.js';
 import scoresRouter from './routes/scores.js';
@@ -58,6 +59,20 @@ const PORT = config.port;
 server.listen(PORT, () => {
   console.log(`[app] Tandem API listening on port ${PORT} (${config.nodeEnv})`);
 });
+
+// ── Auto-complete cron (runs every 60 seconds) ────────────────────────────────
+
+setInterval(async () => {
+  try {
+    const count = await autoCompleteSchedules();
+    if (count > 0) {
+      console.log(`[cron] Auto-completed ${count} schedules`);
+      io.emit('schedulesAutoCompleted', { count });
+    }
+  } catch (err) {
+    console.error('[cron] Auto-complete error:', err.message);
+  }
+}, 60000);
 
 // Export app for testing (supertest can import this without starting the server
 // a second time because listen() is called synchronously above and supertest

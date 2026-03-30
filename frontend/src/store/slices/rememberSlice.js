@@ -37,7 +37,19 @@ const initialState = {
 const rememberSlice = createSlice({
   name: 'remember',
   initialState,
-  reducers: {},
+  reducers: {
+    socketCreated(state, action) {
+      const exists = state.items.some((e) => e.id === action.payload.id);
+      if (!exists) state.items.unshift(action.payload);
+    },
+    socketUpdated(state, action) {
+      const idx = state.items.findIndex((e) => e.id === action.payload.id);
+      if (idx !== -1) state.items[idx] = action.payload;
+    },
+    socketDeleted(state, action) {
+      state.items = state.items.filter((e) => e.id !== action.payload);
+    },
+  },
   extraReducers: (builder) => {
     builder.addCase(fetchRememberEntries.pending, (state) => {
       state.loading = true;
@@ -60,4 +72,5 @@ const rememberSlice = createSlice({
   },
 });
 
+export const { socketCreated, socketUpdated, socketDeleted } = rememberSlice.actions;
 export default rememberSlice.reducer;

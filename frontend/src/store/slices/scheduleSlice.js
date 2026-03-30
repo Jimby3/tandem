@@ -38,7 +38,27 @@ const initialState = {
 const scheduleSlice = createSlice({
   name: 'schedule',
   initialState,
-  reducers: {},
+  reducers: {
+    socketProposed(state, action) {
+      const exists = state.pending.some((s) => s.id === action.payload.id);
+      if (!exists) state.pending.push(action.payload);
+    },
+    socketConfirmed(state, action) {
+      const updated = action.payload;
+      state.pending = state.pending.filter((s) => s.id !== updated.id);
+      const idx = state.items.findIndex((s) => s.id === updated.id);
+      if (idx !== -1) {
+        state.items[idx] = updated;
+      } else {
+        state.items.push(updated);
+      }
+    },
+    socketCancelled(state, action) {
+      const { id } = action.payload;
+      state.pending = state.pending.filter((s) => s.id !== id);
+      state.items = state.items.filter((s) => s.id !== id);
+    },
+  },
   extraReducers: (builder) => {
     builder.addCase(fetchSchedules.pending, (state) => {
       state.loading = true;
@@ -67,4 +87,5 @@ const scheduleSlice = createSlice({
   },
 });
 
+export const { socketProposed, socketConfirmed, socketCancelled } = scheduleSlice.actions;
 export default scheduleSlice.reducer;

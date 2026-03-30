@@ -8,6 +8,7 @@ import HistoryPage from './pages/HistoryPage';
 import TinderPage from './pages/TinderPage';
 import RememberPage from './pages/RememberPage';
 import SettingsPage from './pages/SettingsPage';
+import useSocket from './hooks/useSocket';
 
 function ProtectedRoute({ children }) {
   const token = useSelector((state) => state.auth.token);
@@ -17,6 +18,8 @@ function ProtectedRoute({ children }) {
 
 export default function App() {
   const token = useSelector((state) => state.auth.token);
+  const userId = useSelector((state) => state.auth.userId);
+  useSocket(token, userId);
 
   return (
     <div className="min-h-screen bg-gray-950 text-gray-100">
