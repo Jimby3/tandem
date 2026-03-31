@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchActivities } from '../store/slices/activitiesSlice';
 import { addNotification } from '../store/slices/notificationsSlice';
-import api from '../services/api';
+import { fetchReadyToScore, submitScore } from '../store/slices/scoresSlice';
 import FilterBar from '../components/WeView/FilterBar';
 import ActivityList from '../components/WeView/ActivityList';
 import ActivityForm from '../components/WeView/ActivityForm';
@@ -26,15 +26,16 @@ export default function WeViewPage() {
     dispatch(fetchActivities());
   }, [dispatch]);
 
-  // Activities with status Done but no score yet
-  const readyToScore = items.filter(
-    (a) => a.status === 'Done' && (a.score == null || a.score === undefined)
-  );
+  const readyToScore = useSelector((state) => state.scores.readyToScore);
+
+  useEffect(() => {
+    dispatch(fetchReadyToScore());
+  }, [dispatch]);
 
   const handleScoreSubmit = async (score) => {
     if (!scoringActivity) return;
     try {
-      await api.post(`/activities/${scoringActivity.id}/score`, { score });
+      await dispatch(submitScore({ activityId: scoringActivity.id, score })).unwrap();
       dispatch(addNotification({ type: 'success', message: 'Score submitted!' }));
       dispatch(fetchActivities());
     } catch {
