@@ -69,9 +69,9 @@ export default function HistoryPage() {
                       )}
                     </div>
                   </div>
-                  {activity.effort && (
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${effortColors[activity.effort] || 'bg-gray-800 text-gray-400'}`}>
-                      {activity.effort}
+                  {activity.effort_level && (
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${effortColors[activity.effort_level] || 'bg-gray-800 text-gray-400'}`}>
+                      {activity.effort_level}
                     </span>
                   )}
                 </div>
