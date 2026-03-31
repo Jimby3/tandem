@@ -3,6 +3,7 @@ import { logout } from '../store/slices/authSlice';
 import { addNotification } from '../store/slices/notificationsSlice';
 import api from '../services/api';
 import SuggestionsForm from '../components/Settings/SuggestionsForm';
+import NotificationSettings from '../components/Settings/NotificationSettings';
 
 export default function SettingsPage() {
   const dispatch = useDispatch();
@@ -35,6 +36,9 @@ export default function SettingsPage() {
 
         {/* Suggestions */}
         <SuggestionsForm />
+
+        {/* Notifications */}
+        <NotificationSettings />
 
         {/* Data export */}
         <div className="rounded-xl bg-gray-900 p-4 space-y-3">
