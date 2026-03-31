@@ -5,6 +5,12 @@ import { addNotification } from '../store/slices/notificationsSlice';
 import { createActivity, updateActivity, deleteActivity } from '../store/slices/activitiesSlice';
 import { socketProposed, socketConfirmed, socketCancelled } from '../store/slices/scheduleSlice';
 import { socketCreated, socketUpdated, socketDeleted } from '../store/slices/rememberSlice';
+import {
+  socketSessionCreated,
+  socketSessionJoined,
+  socketVoteCast,
+  socketSessionComplete,
+} from '../store/slices/tinderSlice';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || '';
 
@@ -94,6 +100,24 @@ export default function useSocket(token, userId) {
 
     socket.on('rememberDeleted', ({ id }) => {
       dispatch(socketDeleted(id));
+    });
+
+    // ── Tinder events ────────────────────────────────────────────────────────
+
+    socket.on('tinderSessionCreated', (session) => {
+      dispatch(socketSessionCreated(session));
+    });
+
+    socket.on('tinderSessionJoined', (session) => {
+      dispatch(socketSessionJoined(session));
+    });
+
+    socket.on('tinderVoteCast', (data) => {
+      dispatch(socketVoteCast(data));
+    });
+
+    socket.on('tinderSessionComplete', (session) => {
+      dispatch(socketSessionComplete(session));
     });
 
     return () => {
