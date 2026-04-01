@@ -68,9 +68,7 @@ router.get('/callback', async (req, res) => {
     const token = await handleOAuthCallback(code, userId);
 
     // Success - redirect back to frontend settings
-    const frontendUrl = process.env.VITE_API_URL?.includes('3001') 
-      ? 'http://home-server.tail7ea870.ts.net:3001'
-      : 'http://home-server.tail7ea870.ts.net:3000';
+    const frontendUrl = process.env.FRONTEND_URL || 'http://home-server.tail7ea870.ts.net:3001';
     
     res.send(`
       <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
@@ -86,7 +84,7 @@ router.get('/callback', async (req, res) => {
     `);
   } catch (error) {
     console.error('Calendar callback error:', error);
-    const frontendUrl = 'http://home-server.tail7ea870.ts.net:3001';
+    const frontendUrl = process.env.FRONTEND_URL || 'http://home-server.tail7ea870.ts.net:3001';
     res.status(500).send(`
       <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
         <h2>❌ Connection Failed</h2>
