@@ -1,3 +1,4 @@
+import React from 'react';
 import { useDispatch } from 'react-redux';
 import { logout } from '../store/slices/authSlice';
 import { addNotification } from '../store/slices/notificationsSlice';
@@ -5,9 +6,14 @@ import api from '../services/api';
 import SuggestionsForm from '../components/Settings/SuggestionsForm';
 import NotificationSettings from '../components/Settings/NotificationSettings';
 import PromoteButton from '../components/PromoteButton';
+import CalendarStatus from '../components/Calendar/CalendarStatus';
+import CalendarConnectButton from '../components/Calendar/CalendarConnectButton';
+import { disconnectCalendar } from '../api/calendar';
 
 export default function SettingsPage() {
   const dispatch = useDispatch();
+  const [calendarRefresh, setCalendarRefresh] = React.useState(0);
+  const [disconnecting, setDisconnecting] = React.useState(false);
 
   const handleExport = async () => {
     try {
@@ -30,6 +36,22 @@ export default function SettingsPage() {
     dispatch(logout());
   };
 
+  const handleCalendarDisconnect = async () => {
+    if (!window.confirm('Are you sure you want to disconnect your Google Calendar?')) {
+      return;
+    }
+    try {
+      setDisconnecting(true);
+      await disconnectCalendar();
+      dispatch(addNotification({ type: 'success', message: 'Calendar disconnected' }));
+      setCalendarRefresh(prev => prev + 1);
+    } catch {
+      dispatch(addNotification({ type: 'error', message: 'Failed to disconnect calendar' }));
+    } finally {
+      setDisconnecting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-950 pb-24">
       <div className="mx-auto max-w-2xl px-4 pt-6 space-y-5">
@@ -40,6 +62,25 @@ export default function SettingsPage() {
 
         {/* Notifications */}
         <NotificationSettings />
+
+        {/* Calendar */}
+        <div className="rounded-xl bg-gray-900 p-4 space-y-3">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-200">Google Calendar</h3>
+            <p className="mt-0.5 text-xs text-gray-500">Sync activities to your calendar</p>
+          </div>
+          <CalendarStatus refreshTrigger={calendarRefresh} />
+          <div className="flex gap-2">
+            <CalendarConnectButton />
+            <button
+              onClick={handleCalendarDisconnect}
+              disabled={disconnecting}
+              className="flex-1 rounded-lg border border-red-900/50 px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
+            >
+              {disconnecting ? 'Disconnecting...' : 'Disconnect'}
+            </button>
+          </div>
+        </div>
 
         {/* Deployment */}
         <div className="rounded-xl bg-gray-900 p-4 space-y-3">
