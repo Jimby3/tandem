@@ -1,9 +1,10 @@
 import { spawn } from 'child_process';
 import { Router } from 'express';
+import { authenticateToken } from '../middleware/auth.js';
 
 const router = Router();
 
-router.post('/promote-to-prod', async (req, res) => {
+router.post('/promote-to-prod', authenticateToken, async (req, res) => {
   try {
     // Rebuild the prod frontend container and restart
     await rebuildProdContainer();
@@ -34,6 +35,7 @@ function rebuildProdContainer() {
       stdio: ['ignore', 'pipe', 'pipe']
     });
 
+    let completed = false;
     let stdout = '';
     let stderr = '';
 
@@ -48,23 +50,32 @@ function rebuildProdContainer() {
     });
 
     child.on('error', (error) => {
-      console.error('Failed to start docker-compose process:', error);
-      reject(new Error(`Failed to execute docker-compose: ${error.message}`));
+      if (!completed) {
+        completed = true;
+        console.error('Failed to start docker-compose process:', error);
+        reject(new Error(`Failed to execute docker-compose: ${error.message}`));
+      }
     });
 
     child.on('close', (code) => {
-      if (code === 0) {
-        console.log('Prod deployment successful');
-        resolve({ stdout, stderr });
-      } else {
-        reject(new Error(`docker-compose exited with code ${code}: ${stderr}`));
+      if (!completed) {
+        completed = true;
+        if (code === 0) {
+          console.log('Prod deployment successful');
+          resolve({ stdout, stderr });
+        } else {
+          reject(new Error(`docker-compose exited with code ${code}: ${stderr}`));
+        }
       }
     });
 
     // Timeout after 5 minutes
     setTimeout(() => {
-      child.kill();
-      reject(new Error('Deployment timeout'));
+      if (!completed) {
+        completed = true;
+        child.kill();
+        reject(new Error('Deployment timeout'));
+      }
     }, 5 * 60 * 1000);
   });
 }
