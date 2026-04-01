@@ -26,7 +26,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gray-950 text-gray-100">
       <Toast />
-      {token && <PromoteButton />}
+      <PromoteButton />
       <Routes>
         <Route path="/login" element={token ? <Navigate to="/" replace /> : <LoginForm />} />
         <Route
