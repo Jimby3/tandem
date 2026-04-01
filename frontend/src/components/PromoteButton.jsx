@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../services/api';
+import api from '../services/api';
 
 export default function PromoteButton() {
   const [showModal, setShowModal] = useState(false);
@@ -11,10 +11,10 @@ export default function PromoteButton() {
     setMessage('Promoting to prod...');
     try {
       const response = await api.post('/promote-to-prod');
-      if (response.data.success) {
+      if (response.data?.success) {
         setMessage('✅ Prod updated! Reload localhost:3000 in a moment.');
       } else {
-        setMessage('❌ ' + response.data.message);
+        setMessage('❌ ' + (response.data?.message || 'Failed to promote'));
       }
     } catch (error) {
       setMessage('❌ Error: ' + error.message);

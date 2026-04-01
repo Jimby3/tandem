@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import LoginForm from './components/Auth/LoginForm';
 import Navigation from './components/Common/Navigation';
 import Toast from './components/Common/Toast';
+import PromoteButton from './components/PromoteButton';
 import WeViewPage from './pages/WeViewPage';
 import HistoryPage from './pages/HistoryPage';
 import TinderPage from './pages/TinderPage';
@@ -25,6 +26,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gray-950 text-gray-100">
       <Toast />
+      {token && <PromoteButton />}
       <Routes>
         <Route path="/login" element={token ? <Navigate to="/" replace /> : <LoginForm />} />
         <Route
