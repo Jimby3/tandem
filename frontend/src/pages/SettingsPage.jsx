@@ -4,6 +4,7 @@ import { addNotification } from '../store/slices/notificationsSlice';
 import api from '../services/api';
 import SuggestionsForm from '../components/Settings/SuggestionsForm';
 import NotificationSettings from '../components/Settings/NotificationSettings';
+import PromoteButton from '../components/PromoteButton';
 
 export default function SettingsPage() {
   const dispatch = useDispatch();
@@ -39,6 +40,15 @@ export default function SettingsPage() {
 
         {/* Notifications */}
         <NotificationSettings />
+
+        {/* Deployment */}
+        <div className="rounded-xl bg-gray-900 p-4 space-y-3">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-200">Deployment</h3>
+            <p className="mt-0.5 text-xs text-gray-500">Promote dev to production</p>
+          </div>
+          <PromoteButton variant="inline" />
+        </div>
 
         {/* Data export */}
         <div className="rounded-xl bg-gray-900 p-4 space-y-3">

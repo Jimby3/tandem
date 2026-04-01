@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import api from '../services/api';
 
-export default function PromoteButton() {
+export default function PromoteButton({ variant = 'fixed' }) {
   const [showModal, setShowModal] = useState(false);
   const [promoting, setPromoting] = useState(false);
   const [message, setMessage] = useState('');
@@ -23,12 +23,21 @@ export default function PromoteButton() {
     setTimeout(() => setShowModal(false), 3000);
   };
 
+  const buttonClass = variant === 'fixed'
+    ? 'fixed bottom-6 right-6 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-500 shadow-lg'
+    : 'flex w-full items-center gap-3 rounded-lg bg-green-700 px-4 py-3 text-sm text-white hover:bg-green-600 transition-colors min-h-[44px] font-medium';
+
   return (
     <>
       <button
         onClick={() => setShowModal(true)}
-        className="fixed bottom-6 right-6 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-500 shadow-lg"
+        className={buttonClass}
       >
+        {variant === 'inline' && (
+          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        )}
         🚀 Promote to Prod
       </button>
 
