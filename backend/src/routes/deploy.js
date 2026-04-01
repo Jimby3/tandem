@@ -24,11 +24,9 @@ router.post('/promote-to-prod', authenticateToken, async (req, res) => {
 
 function rebuildProdContainer() {
   return new Promise((resolve, reject) => {
-    // Run: docker-compose up -d --build frontend-prod
-    const child = spawn('docker-compose', [
-      'up',
-      '-d',
-      '--build',
+    // Step 1: Build the frontend-prod container
+    const buildChild = spawn('docker-compose', [
+      'build',
       'frontend-prod'
     ], {
       cwd: process.env.PROJECT_ROOT || '/home/jimby/tandem',
@@ -39,42 +37,86 @@ function rebuildProdContainer() {
     let stdout = '';
     let stderr = '';
 
-    child.stdout.on('data', (data) => {
+    buildChild.stdout.on('data', (data) => {
       stdout += data.toString();
-      console.log('[docker-compose]', data.toString().trim());
+      console.log('[docker-compose build]', data.toString().trim());
     });
 
-    child.stderr.on('data', (data) => {
+    buildChild.stderr.on('data', (data) => {
       stderr += data.toString();
-      console.error('[docker-compose error]', data.toString().trim());
+      console.error('[docker-compose build error]', data.toString().trim());
     });
 
-    child.on('error', (error) => {
+    buildChild.on('error', (error) => {
       if (!completed) {
         completed = true;
-        console.error('Failed to start docker-compose process:', error);
-        reject(new Error(`Failed to execute docker-compose: ${error.message}`));
+        console.error('Failed to start docker-compose build:', error);
+        reject(new Error(`Failed to execute docker-compose build: ${error.message}`));
       }
     });
 
-    child.on('close', (code) => {
-      if (!completed) {
+    buildChild.on('close', (code) => {
+      if (!completed && code === 0) {
+        // Build succeeded, now restart the container
+        console.log('Build successful, restarting frontend-prod...');
+        const restartChild = spawn('docker-compose', [
+          'restart',
+          'frontend-prod'
+        ], {
+          cwd: process.env.PROJECT_ROOT || '/home/jimby/tandem',
+          stdio: ['ignore', 'pipe', 'pipe']
+        });
+
+        restartChild.stdout.on('data', (data) => {
+          stdout += data.toString();
+          console.log('[docker-compose restart]', data.toString().trim());
+        });
+
+        restartChild.stderr.on('data', (data) => {
+          stderr += data.toString();
+          console.error('[docker-compose restart error]', data.toString().trim());
+        });
+
+        restartChild.on('error', (error) => {
+          if (!completed) {
+            completed = true;
+            console.error('Failed to restart frontend-prod:', error);
+            reject(new Error(`Failed to restart frontend-prod: ${error.message}`));
+          }
+        });
+
+        restartChild.on('close', (restartCode) => {
+          if (!completed) {
+            completed = true;
+            if (restartCode === 0) {
+              console.log('Prod deployment successful');
+              resolve({ stdout, stderr });
+            } else {
+              reject(new Error(`docker-compose restart failed with code ${restartCode}: ${stderr}`));
+            }
+          }
+        });
+
+        // Timeout after 2 minutes for restart
+        setTimeout(() => {
+          if (!completed) {
+            completed = true;
+            restartChild.kill();
+            reject(new Error('Restart timeout'));
+          }
+        }, 2 * 60 * 1000);
+      } else if (!completed) {
         completed = true;
-        if (code === 0) {
-          console.log('Prod deployment successful');
-          resolve({ stdout, stderr });
-        } else {
-          reject(new Error(`docker-compose exited with code ${code}: ${stderr}`));
-        }
+        reject(new Error(`docker-compose build failed with code ${code}: ${stderr}`));
       }
     });
 
-    // Timeout after 5 minutes
+    // Timeout after 5 minutes for build
     setTimeout(() => {
-      if (!completed) {
+      if (!completed && !buildChild.killed) {
         completed = true;
-        child.kill();
-        reject(new Error('Deployment timeout'));
+        buildChild.kill();
+        reject(new Error('Build timeout'));
       }
     }, 5 * 60 * 1000);
   });
