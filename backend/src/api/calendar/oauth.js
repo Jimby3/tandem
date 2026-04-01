@@ -67,24 +67,31 @@ router.get('/callback', async (req, res) => {
 
     const token = await handleOAuthCallback(code, userId);
 
-    // Success - redirect back to settings with success message
+    // Success - redirect back to frontend settings
+    const frontendUrl = process.env.VITE_API_URL?.includes('3001') 
+      ? 'http://home-server.tail7ea870.ts.net:3001'
+      : 'http://home-server.tail7ea870.ts.net:3000';
+    
     res.send(`
       <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
         <h2>✅ Calendar Connected!</h2>
         <p>Your Google Calendar is now connected to Tandem.</p>
-        <p><a href="/">Return to Tandem</a></p>
+        <p>Redirecting you back...</p>
         <script>
-          setTimeout(() => window.close(), 2000);
+          setTimeout(() => {
+            window.location.href = '${frontendUrl}/settings';
+          }, 1500);
         </script>
       </body></html>
     `);
   } catch (error) {
     console.error('Calendar callback error:', error);
+    const frontendUrl = 'http://home-server.tail7ea870.ts.net:3001';
     res.status(500).send(`
       <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
         <h2>❌ Connection Failed</h2>
         <p>${error.message}</p>
-        <p><a href="/">Return to Tandem</a></p>
+        <p><a href="${frontendUrl}/settings">Return to Tandem Settings</a></p>
       </body></html>
     `);
   }
