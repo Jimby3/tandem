@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-03-31)
 
 ## Current Position
 
-Phase: 1 of 7 (Calendar Integration Foundation)
+Phase: 2 of 7 (Core Scheduling & Countdown)
 Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-03-31 — Roadmap created
+Status: Ready to discuss
+Last activity: 2026-04-01 — Phase 1 completed, calendar UI integrated
 
 Progress: [░░░░░░░░░░] 0%
 

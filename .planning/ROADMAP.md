@@ -12,7 +12,7 @@ Tandem is completing its v1 milestone by adding scheduling, calendar integration
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Calendar Integration Foundation** - OAuth tokens, timezone handling, and calendar connection
+- [x] **Phase 1: Calendar Integration Foundation** - OAuth tokens, timezone handling, and calendar connection
 - [ ] **Phase 2: Core Scheduling & Countdown** - Propose/accept/cancel workflow and countdown widget
 - [ ] **Phase 3: Calendar Sync & Conflicts** - Write schedules to Google Calendar with conflict detection
 - [ ] **Phase 4: Auto-Completion & Lifecycle** - Automated activity completion and lifecycle management
