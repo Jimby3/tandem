@@ -1,6 +1,7 @@
 // backend/src/services/calendarService.js
 import { google } from 'googleapis';
 import { config } from '../config/env.js';
+import CalendarToken from '../models/CalendarToken.js';
 
 /**
  * Create an OAuth2 client for Google Calendar API.
@@ -16,35 +17,113 @@ function getOAuth2Client() {
 }
 
 /**
- * Generate the Google OAuth consent URL.
+ * Generate the Google OAuth consent URL for a user.
+ * @param {number} userId
  * @returns {string}
  */
-export function getAuthUrl() {
+export function getAuthUrl(userId) {
   const oauth2Client = getOAuth2Client();
   return oauth2Client.generateAuthUrl({
     access_type: 'offline',
     scope: ['https://www.googleapis.com/auth/calendar'],
+    state: userId.toString(), // Pass userId in state for callback
+    prompt: 'consent', // Force consent screen to ensure refresh_token
   });
 }
 
 /**
- * Exchange an authorization code for tokens.
- * @param {string} code
- * @returns {Promise<object>} tokens object
+ * Handle OAuth2 callback: exchange code for tokens and store in database.
+ * @param {string} code - Authorization code from Google
+ * @param {number} userId - User ID to associate tokens with
+ * @returns {Promise<object>} CalendarToken record
  */
-export async function getTokensFromCode(code) {
+export async function handleOAuthCallback(code, userId) {
   const oauth2Client = getOAuth2Client();
   const { tokens } = await oauth2Client.getToken(code);
-  return tokens;
+
+  // Calculate expiry timestamp in UTC
+  const expiryDate = new Date(Date.now() + (tokens.expiry_date || 3600 * 1000));
+
+  // Store tokens in database
+  const calendarToken = await CalendarToken.create({
+    userId,
+    provider: 'google',
+    accessToken: tokens.access_token,
+    refreshToken: tokens.refresh_token,
+    expiry: expiryDate,
+  });
+
+  return calendarToken;
+}
+
+/**
+ * Refresh access token if expired or expiring soon.
+ * @param {number} userId
+ * @returns {Promise<object>} Updated CalendarToken record
+ */
+export async function refreshAccessToken(userId) {
+  const token = await CalendarToken.findOne(userId);
+  
+  if (!token) {
+    throw new Error('No calendar token found for user');
+  }
+
+  // Check if token needs refresh (expires in < 5 minutes)
+  if (!CalendarToken.isExpired(token)) {
+    return token; // Token still valid
+  }
+
+  const oauth2Client = getOAuth2Client();
+  oauth2Client.setCredentials({
+    refresh_token: token.refresh_token,
+  });
+
+  // Request new access token
+  const { credentials } = await oauth2Client.refreshAccessToken();
+  
+  // Calculate new expiry in UTC
+  const expiryDate = new Date(Date.now() + (credentials.expiry_date || 3600 * 1000));
+
+  // Update database
+  const updatedToken = await CalendarToken.update(userId, {
+    accessToken: credentials.access_token,
+    refreshToken: credentials.refresh_token || token.refresh_token, // Keep old if not provided
+    expiry: expiryDate,
+  });
+
+  return updatedToken;
+}
+
+/**
+ * Disconnect calendar by deleting user's tokens.
+ * @param {number} userId
+ * @returns {Promise<boolean>}
+ */
+export async function disconnectCalendar(userId) {
+  return await CalendarToken.destroy(userId);
+}
+
+/**
+ * Get valid tokens for a user, refreshing if necessary.
+ * @param {number} userId
+ * @returns {Promise<object>} { access_token, refresh_token }
+ */
+async function getValidTokens(userId) {
+  const token = await refreshAccessToken(userId);
+  return {
+    access_token: token.access_token,
+    refresh_token: token.refresh_token,
+  };
 }
 
 /**
  * Create a calendar event for a scheduled activity.
- * @param {object} tokens — { access_token, refresh_token }
+ * @param {number} userId
  * @param {{ title: string, description?: string, startTime: string|Date, endTime?: string|Date, address?: string }} eventData
  * @returns {Promise<object>} created event
  */
-export async function createCalendarEvent(tokens, { title, description, startTime, endTime, address }) {
+export async function createCalendarEvent(userId, { title, description, startTime, endTime, address }) {
+  const tokens = await getValidTokens(userId);
   const oauth2Client = getOAuth2Client();
   oauth2Client.setCredentials(tokens);
 
@@ -76,10 +155,11 @@ export async function createCalendarEvent(tokens, { title, description, startTim
 
 /**
  * Delete a calendar event by ID.
- * @param {object} tokens
+ * @param {number} userId
  * @param {string} eventId
  */
-export async function deleteCalendarEvent(tokens, eventId) {
+export async function deleteCalendarEvent(userId, eventId) {
+  const tokens = await getValidTokens(userId);
   const oauth2Client = getOAuth2Client();
   oauth2Client.setCredentials(tokens);
 
@@ -92,12 +172,13 @@ export async function deleteCalendarEvent(tokens, eventId) {
 
 /**
  * Check for conflicts in a given time range.
- * @param {object} tokens
+ * @param {number} userId
  * @param {string|Date} startTime
  * @param {string|Date} endTime
  * @returns {Promise<object[]>} array of conflicting events
  */
-export async function checkConflicts(tokens, startTime, endTime) {
+export async function checkConflicts(userId, startTime, endTime) {
+  const tokens = await getValidTokens(userId);
   const oauth2Client = getOAuth2Client();
   oauth2Client.setCredentials(tokens);
 
