@@ -1,25 +1,37 @@
 // frontend/src/components/TinderMode/SessionLobby.jsx
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { createTinderSession, joinTinderSession, fetchActiveSession } from '../../store/slices/tinderSlice';
-import { useEffect } from 'react';
+import { createTinderSession, joinTinderSession, fetchActiveSession, cancelTinderSession } from '../../store/slices/tinderSlice';
+import { useTags } from '../../hooks/useTags';
 
 const EFFORT_LEVELS = ['Low', 'Medium', 'High'];
-const LOCATIONS = ['Home', 'Outdoor', 'Indoor'];
+const LOCATIONS = ['Home', 'Out'];
 
 export default function SessionLobby() {
   const dispatch = useDispatch();
   const { session, loading } = useSelector((state) => state.tinder);
-  const [filters, setFilters] = useState({ effort_level: '', location_type: '' });
+  const userId = useSelector((state) => state.auth.userId);
+  const [filters, setFilters] = useState({ effort_level: '', location_type: '', tags: [] });
+  const availableTags = useTags();
+
+  const isMySession = session && String(session.created_by_user_id) === String(userId);
 
   useEffect(() => {
     dispatch(fetchActiveSession());
   }, [dispatch]);
 
+  const toggleTag = (tag) => {
+    setFilters((f) => ({
+      ...f,
+      tags: f.tags.includes(tag) ? f.tags.filter((t) => t !== tag) : [...f.tags, tag],
+    }));
+  };
+
   const handleCreate = () => {
     const cleanFilters = {};
     if (filters.effort_level) cleanFilters.effort_level = filters.effort_level;
     if (filters.location_type) cleanFilters.location_type = filters.location_type;
+    if (filters.tags.length > 0) cleanFilters.tags = filters.tags;
     dispatch(createTinderSession(cleanFilters));
   };
 
@@ -27,8 +39,33 @@ export default function SessionLobby() {
     if (session?.id) dispatch(joinTinderSession(session.id));
   };
 
-  // Someone else created a session — show join option
-  if (session?.status === 'Waiting') {
+  // Current user created the session — show waiting screen
+  if (session?.status === 'Waiting' && isMySession) {
+    return (
+      <div className="flex flex-col items-center gap-6 py-8">
+        <div className="rounded-2xl bg-gray-900 border border-gray-800 p-6 text-center w-full max-w-sm">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-indigo-950 border border-indigo-800">
+            <svg className="h-8 w-8 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h3 className="text-lg font-semibold text-gray-100">Waiting for Partner</h3>
+          <p className="mt-2 text-sm text-gray-400">
+            Session ready with {session.activities?.length || 0} activities. Share the app with your partner to join.
+          </p>
+          <button
+            onClick={() => dispatch(cancelTinderSession(session.id))}
+            className="mt-5 w-full rounded-xl border border-gray-700 py-3 text-sm font-medium text-gray-400 hover:bg-gray-800"
+          >
+            Cancel Session
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Partner created the session — show join option
+  if (session?.status === 'Waiting' && !isMySession) {
     return (
       <div className="flex flex-col items-center gap-6 py-8">
         <div className="rounded-2xl bg-gray-900 border border-gray-800 p-6 text-center w-full max-w-sm">
@@ -98,6 +135,27 @@ export default function SessionLobby() {
                 }`}
               >
                 {loc}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tags filter */}
+        <div>
+          <label className="mb-2 block text-sm font-medium text-gray-300">Tags (any match)</label>
+          <div className="flex flex-wrap gap-2">
+            {availableTags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => toggleTag(tag)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  filters.tags.includes(tag)
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                }`}
+              >
+                {tag}
               </button>
             ))}
           </div>

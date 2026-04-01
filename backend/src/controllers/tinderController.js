@@ -8,6 +8,10 @@ import {
   submitFinalScore,
   completeSession,
   getActiveSession,
+  cancelSession,
+  markDoneSwiping,
+  startTournament,
+  castTournamentVote,
 } from '../services/tinderService.js';
 
 export async function create(req, res, next) {
@@ -92,6 +96,67 @@ export async function active(req, res, next) {
     if (!session) return res.status(404).json({ error: 'No active session' });
     return res.json(session);
   } catch (err) {
+    next(err);
+  }
+}
+
+export async function cancel(req, res, next) {
+  try {
+    const sessionId = parseInt(req.params.sessionId, 10);
+    await cancelSession(sessionId, req.user.id);
+    return res.status(204).send();
+  } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
+    next(err);
+  }
+}
+
+export async function doneSwiping(req, res, next) {
+  try {
+    const sessionId = parseInt(req.params.sessionId, 10);
+    const result = await markDoneSwiping(sessionId, req.user.id);
+    const io = req.app.get('io');
+    if (result.bothDone) {
+      broadcastToAll(io, 'tinderBothDone', result.session);
+    }
+    return res.json(result);
+  } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
+    next(err);
+  }
+}
+
+export async function tournamentStart(req, res, next) {
+  try {
+    const sessionId = parseInt(req.params.sessionId, 10);
+    const session = await startTournament(sessionId);
+    const io = req.app.get('io');
+    broadcastToAll(io, 'tinderTournamentStarted', session);
+    return res.json(session);
+  } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
+    next(err);
+  }
+}
+
+export async function tournamentVote(req, res, next) {
+  try {
+    const sessionId = parseInt(req.params.sessionId, 10);
+    const { activityId } = req.body;
+    const result = await castTournamentVote(sessionId, req.user.id, activityId);
+    const io = req.app.get('io');
+    if (result.split) {
+      broadcastToAll(io, 'tinderTournamentSplit', result.session);
+    } else if (result.complete) {
+      broadcastToAll(io, 'tinderTournamentComplete', result.session);
+    } else if (result.advanced) {
+      broadcastToAll(io, 'tinderTournamentAdvance', result.session);
+    } else {
+      broadcastToAll(io, 'tinderTournamentVote', result.session);
+    }
+    return res.json(result);
+  } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
     next(err);
   }
 }

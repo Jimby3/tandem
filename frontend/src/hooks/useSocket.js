@@ -10,7 +10,18 @@ import {
   socketSessionJoined,
   socketVoteCast,
   socketSessionComplete,
+  socketBothDone,
+  socketTournamentStarted,
+  socketTournamentVote,
+  socketTournamentSplit,
+  socketTournamentAdvance,
+  socketTournamentComplete,
 } from '../store/slices/tinderSlice';
+import {
+  socketDeletionRequested,
+  socketDeletionApproved,
+  socketDeletionRejected,
+} from '../store/slices/deletionRequestsSlice';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || '';
 
@@ -118,6 +129,44 @@ export default function useSocket(token, userId) {
 
     socket.on('tinderSessionComplete', (session) => {
       dispatch(socketSessionComplete(session));
+    });
+
+    socket.on('tinderBothDone', (session) => {
+      dispatch(socketBothDone(session));
+    });
+
+    socket.on('tinderTournamentStarted', (session) => {
+      dispatch(socketTournamentStarted(session));
+    });
+
+    socket.on('tinderTournamentVote', (session) => {
+      dispatch(socketTournamentVote(session));
+    });
+
+    socket.on('tinderTournamentSplit', (session) => {
+      dispatch(socketTournamentSplit(session));
+    });
+
+    socket.on('tinderTournamentAdvance', (session) => {
+      dispatch(socketTournamentAdvance(session));
+    });
+
+    socket.on('tinderTournamentComplete', (session) => {
+      dispatch(socketTournamentComplete(session));
+    });
+
+    // ── Deletion request events ──────────────────────────────────────────────
+
+    socket.on('deletionRequested', (request) => {
+      dispatch(socketDeletionRequested(request));
+    });
+
+    socket.on('deletionApproved', (data) => {
+      dispatch(socketDeletionApproved(data));
+    });
+
+    socket.on('deletionRejected', (request) => {
+      dispatch(socketDeletionRejected(request));
     });
 
     return () => {

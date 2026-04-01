@@ -1,17 +1,37 @@
 // frontend/src/pages/TinderPage.jsx
+import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import SessionLobby from '../components/TinderMode/SessionLobby';
 import SwipeCard from '../components/TinderMode/SwipeCard';
-import FinalPick from '../components/TinderMode/FinalPick';
-import { castTinderVote, nextCard, resetTinder } from '../store/slices/tinderSlice';
+import WaitingPartner from '../components/TinderMode/WaitingPartner';
+import FinalistsList from '../components/TinderMode/FinalistsList';
+import TournamentView from '../components/TinderMode/TournamentView';
+import TournamentWinner from '../components/TinderMode/TournamentWinner';
+import { castTinderVote, nextCard, resetTinder, cancelTinderSession, doneSwiping } from '../store/slices/tinderSlice';
 
 export default function TinderPage() {
   const dispatch = useDispatch();
   const { session, phase, currentIndex } = useSelector((state) => state.tinder);
+  const doneDispatched = useRef(false);
 
   const activities = session?.activities || [];
   const currentActivity = activities[currentIndex];
-  const isDoneSwiping = currentIndex >= activities.length;
+  const isDoneSwiping = phase === 'swiping' && currentIndex >= activities.length && activities.length > 0;
+
+  // When the user finishes swiping, auto-mark done on the server
+  useEffect(() => {
+    if (isDoneSwiping && session?.id && !doneDispatched.current) {
+      doneDispatched.current = true;
+      dispatch(doneSwiping(session.id));
+    }
+  }, [isDoneSwiping, session?.id, dispatch]);
+
+  // Reset the done-dispatched guard when phase changes back to swiping
+  useEffect(() => {
+    if (phase !== 'swiping' && phase !== 'waiting_partner') {
+      doneDispatched.current = false;
+    }
+  }, [phase]);
 
   const handleVote = (vote) => {
     if (!session || !currentActivity) return;
@@ -29,7 +49,13 @@ export default function TinderPage() {
           </div>
           {phase !== 'idle' && (
             <button
-              onClick={() => dispatch(resetTinder())}
+              onClick={() => {
+                if (session?.id) {
+                  dispatch(cancelTinderSession(session.id));
+                } else {
+                  dispatch(resetTinder());
+                }
+              }}
               className="rounded-lg border border-gray-700 px-3 py-1.5 text-xs text-gray-400 hover:bg-gray-800"
             >
               Reset
@@ -50,9 +76,15 @@ export default function TinderPage() {
           </div>
         )}
 
-        {phase === 'swiping' && isDoneSwiping && <FinalPick session={session} />}
+        {(phase === 'swiping' && isDoneSwiping) || phase === 'waiting_partner' ? (
+          <WaitingPartner />
+        ) : null}
 
-        {phase === 'results' && <FinalPick session={session} />}
+        {phase === 'finalists' && <FinalistsList session={session} />}
+
+        {phase === 'tournament' && <TournamentView session={session} />}
+
+        {phase === 'results' && <TournamentWinner session={session} />}
       </div>
     </div>
   );

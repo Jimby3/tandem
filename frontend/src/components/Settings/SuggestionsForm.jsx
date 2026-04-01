@@ -10,7 +10,7 @@ export default function SuggestionsForm() {
     if (!text.trim()) return;
     setStatus('loading');
     try {
-      await api.post('/suggestions', { message: text.trim() });
+      await api.post('/suggestions', { text: text.trim() });
       setStatus('success');
       setText('');
     } catch {

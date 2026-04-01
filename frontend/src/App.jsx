@@ -8,6 +8,7 @@ import HistoryPage from './pages/HistoryPage';
 import TinderPage from './pages/TinderPage';
 import RememberPage from './pages/RememberPage';
 import SettingsPage from './pages/SettingsPage';
+import RequestsPage from './pages/RequestsPage';
 import useSocket from './hooks/useSocket';
 
 function ProtectedRoute({ children }) {
@@ -55,6 +56,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <RememberPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/requests"
+          element={
+            <ProtectedRoute>
+              <RequestsPage />
             </ProtectedRoute>
           }
         />

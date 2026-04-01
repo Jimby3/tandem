@@ -15,6 +15,7 @@ import tagsRouter from './routes/tags.js';
 import notificationsRouter from './routes/notifications.js';
 import suggestionsRouter from './routes/suggestions.js';
 import tinderRouter from './routes/tinder.js';
+import deletionRequestsRouter from './routes/deletionRequests.js';
 import { errorHandler } from './middleware/auth.js';
 
 // ── Express app ──────────────────────────────────────────────────────────────
@@ -56,6 +57,7 @@ app.use('/tags', tagsRouter);
 app.use('/notifications', notificationsRouter);
 app.use('/suggestions', suggestionsRouter);
 app.use('/tinder', tinderRouter);
+app.use('/deletion-requests', deletionRequestsRouter);
 
 // ── Error handler (must be last) ─────────────────────────────────────────────
 

@@ -11,6 +11,8 @@ export default function ActivityList({ onSelect }) {
   const { items, loading, filters } = useSelector((state) => state.activities);
 
   const filtered = items.filter((activity) => {
+    // Activities tab only shows past-scoring-stage items
+    if (activity.status === 'ReadyForScoring' || activity.status === 'Archived') return false;
     if (filters.search) {
       const q = filters.search.toLowerCase();
       if (
@@ -20,8 +22,8 @@ export default function ActivityList({ onSelect }) {
         return false;
       }
     }
-    if (filters.effort && activity.effort !== filters.effort) return false;
-    if (filters.location && activity.location !== filters.location) return false;
+    if (filters.effort && activity.effort_level !== filters.effort) return false;
+    if (filters.location && activity.location_type !== filters.location) return false;
     if (filters.tags && filters.tags.length > 0) {
       const actTags = activity.tags || [];
       if (!filters.tags.some((t) => actTags.includes(t))) return false;
@@ -71,14 +73,21 @@ export default function ActivityList({ onSelect }) {
                 </div>
               )}
             </div>
-            {/* Effort badge */}
-            {activity.effort && (
-              <span
-                className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${effortColors[activity.effort] || 'bg-gray-800 text-gray-400'}`}
-              >
-                {activity.effort}
-              </span>
-            )}
+            {/* Score + Effort badges */}
+            <div className="flex flex-col items-end gap-1 shrink-0">
+              {activity.avg_score != null && (
+                <span className="rounded-full bg-indigo-900/60 px-2.5 py-0.5 text-xs font-semibold text-indigo-300">
+                  ★ {Number(activity.avg_score).toFixed(0)}
+                </span>
+              )}
+              {activity.effort_level && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${effortColors[activity.effort_level] || 'bg-gray-800 text-gray-400'}`}
+                >
+                  {activity.effort_level}
+                </span>
+              )}
+            </div>
           </div>
         </button>
       ))}

@@ -1,9 +1,9 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../services/api';
 
-export const fetchActivities = createAsyncThunk('activities/fetchAll', async (_, { rejectWithValue }) => {
+export const fetchActivities = createAsyncThunk('activities/fetchAll', async (params, { rejectWithValue }) => {
   try {
-    const res = await api.get('/activities');
+    const res = await api.get('/activities', { params });
     return res.data;
   } catch (err) {
     return rejectWithValue(err.response?.data?.error || 'Failed to fetch activities');
@@ -76,7 +76,9 @@ const activitiesSlice = createSlice({
       state.error = action.payload;
     });
     builder.addCase(createActivity.fulfilled, (state, action) => {
-      state.items.push(action.payload);
+      if (!state.items.some((a) => a.id === action.payload.id)) {
+        state.items.push(action.payload);
+      }
     });
     builder.addCase(updateActivity.fulfilled, (state, action) => {
       const idx = state.items.findIndex((a) => a.id === action.payload.id);

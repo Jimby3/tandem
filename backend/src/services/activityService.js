@@ -198,6 +198,15 @@ export async function getAllActivities(userId, filters = {}) {
   const query = `
     SELECT
       a.*,
+      u.username AS created_by_username,
+      (
+        SELECT su.username
+        FROM scheduled_activities sa
+        JOIN users su ON su.id = sa.proposed_by_user_id
+        WHERE sa.activity_id = a.id AND sa.status != 'Cancelled'
+        ORDER BY sa.created_at DESC
+        LIMIT 1
+      ) AS scheduled_by_username,
       COALESCE(
         (SELECT AVG(s.score)::numeric(5,2)
          FROM activity_scores s
@@ -213,9 +222,10 @@ export async function getAllActivities(userId, filters = {}) {
         WHERE at_sub.activity_id = a.id
       ) AS tags
     FROM activities a
+    LEFT JOIN users u ON u.id = a.created_by_user_id
     ${tagJoin}
     WHERE ${whereClause}
-    ORDER BY a.created_at DESC
+    ORDER BY avg_score DESC NULLS LAST, a.created_at DESC
   `;
 
   const result = await pool.query(query, params);

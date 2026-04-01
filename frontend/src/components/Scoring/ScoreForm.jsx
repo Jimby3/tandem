@@ -14,13 +14,31 @@ export default function ScoreForm({ activity, onSubmit, onClose }) {
     return 'text-red-400';
   };
 
+  const effortColors = { Low: 'text-green-400', Medium: 'text-yellow-400', High: 'text-red-400' };
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Activity title */}
-      <div>
+      {/* Activity info */}
+      <div className="space-y-2">
         <h3 className="text-lg font-semibold text-gray-100">{activity?.title}</h3>
+        {activity?.description && (
+          <p className="text-sm text-gray-400">{activity.description}</p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {activity?.effort_level && (
+            <span className={`text-xs font-medium ${effortColors[activity.effort_level]}`}>
+              {activity.effort_level} effort
+            </span>
+          )}
+          {activity?.location_type && (
+            <span className="text-xs text-gray-500">{activity.location_type}</span>
+          )}
+          {activity?.duration_minutes && (
+            <span className="text-xs text-gray-500">{activity.duration_minutes} min</span>
+          )}
+        </div>
         {activity?.tags && activity.tags.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1">
             {activity.tags.map((tag) => (
               <span
                 key={tag}

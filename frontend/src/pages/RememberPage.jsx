@@ -7,8 +7,6 @@ import RememberDrawer from '../components/Remember/RememberDrawer';
 import Modal from '../components/Common/Modal';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 
-const CATEGORIES = ['General', 'Food', 'Places', 'Ideas', 'People', 'Other'];
-
 export default function RememberPage() {
   const dispatch = useDispatch();
   const { items, loading } = useSelector((state) => state.remember);
@@ -18,13 +16,22 @@ export default function RememberPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editEntry, setEditEntry] = useState(null);
   const [form, setForm] = useState({ key: '', value: '', category: 'General', privacy: 'shared' });
+  const [categories, setCategories] = useState(() => {
+    try {
+      const stored = localStorage.getItem('tandem_remember_categories');
+      return stored ? JSON.parse(stored) : ['General', 'Food', 'Places', 'Ideas', 'People', 'Other'];
+    } catch {
+      return ['General', 'Food', 'Places', 'Ideas', 'People', 'Other'];
+    }
+  });
+  const [newCategory, setNewCategory] = useState('');
 
   useEffect(() => {
     dispatch(fetchRememberEntries());
   }, [dispatch]);
 
   const filtered = items.filter((entry) => {
-    const matchesPrivacy = (entry.privacy || 'shared') === privacyTab;
+    const matchesPrivacy = (entry.privacy || 'Shared').toLowerCase() === privacyTab;
     if (!matchesPrivacy) return false;
     if (search) {
       const q = search.toLowerCase();
@@ -51,7 +58,7 @@ export default function RememberPage() {
       key: entry.key || '',
       value: entry.value || '',
       category: entry.category || 'General',
-      privacy: entry.privacy || 'shared',
+      privacy: (entry.privacy || 'Shared').toLowerCase(),
     });
     setShowAddModal(true);
   };
@@ -65,17 +72,31 @@ export default function RememberPage() {
     }
   };
 
+  const addCategory = (name) => {
+    const trimmed = name.trim();
+    if (!trimmed || categories.includes(trimmed)) return;
+    const updated = [...categories, trimmed];
+    setCategories(updated);
+    localStorage.setItem('tandem_remember_categories', JSON.stringify(updated));
+    setForm((f) => ({ ...f, category: trimmed }));
+    setNewCategory('');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.key.trim() || !form.value.trim()) return;
+    const payload = {
+      ...form,
+      privacy: form.privacy.charAt(0).toUpperCase() + form.privacy.slice(1),
+    };
     try {
       if (editEntry) {
         // No update thunk in slice — use api directly
-        await api.put(`/remember/${editEntry.id}`, form);
+        await api.put(`/remember/${editEntry.id}`, payload);
         dispatch(addNotification({ type: 'success', message: 'Entry updated' }));
         dispatch(fetchRememberEntries());
       } else {
-        await dispatch(createRememberEntry(form)).unwrap();
+        await dispatch(createRememberEntry(payload)).unwrap();
         dispatch(addNotification({ type: 'success', message: 'Entry added' }));
       }
       setShowAddModal(false);
@@ -181,10 +202,27 @@ export default function RememberPage() {
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
               className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2.5 text-sm text-gray-100 focus:border-indigo-500 focus:outline-none"
             >
-              {CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
+            <div className="flex gap-2 mt-2">
+              <input
+                type="text"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCategory(newCategory); } }}
+                placeholder="New category..."
+                className="flex-1 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => addCategory(newCategory)}
+                className="rounded-lg bg-gray-700 px-3 py-2 text-sm text-gray-200 hover:bg-gray-600"
+              >
+                Add
+              </button>
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-300">Privacy</label>

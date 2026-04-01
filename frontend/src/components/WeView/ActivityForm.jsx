@@ -3,26 +3,27 @@ import { useDispatch } from 'react-redux';
 import { createActivity, updateActivity } from '../../store/slices/activitiesSlice';
 import { addNotification } from '../../store/slices/notificationsSlice';
 import Modal from '../Common/Modal';
+import { useTags } from '../../hooks/useTags';
 
-const PREDEFINED_TAGS = ['Date Night', 'Adventure', 'Relaxation', 'Food', 'Creative', 'Exercise', 'Learning', 'Social'];
 const EFFORT_LEVELS = ['Low', 'Medium', 'High'];
-const LOCATIONS = ['Home', 'Outdoor', 'Indoor'];
+const LOCATIONS = ['Home', 'Out'];
 
 export default function ActivityForm({ open, onClose, activity = null }) {
   const dispatch = useDispatch();
   const isEdit = !!activity;
+  const availableTags = useTags();
 
   const [form, setForm] = useState({
     title: activity?.title || '',
     description: activity?.description || '',
-    effort: activity?.effort || 'Medium',
-    location: activity?.location || 'Home',
-    distance: activity?.distance || '',
-    duration: activity?.duration || '',
+    effort_level: activity?.effort_level || 'Medium',
+    location_type: activity?.location_type || 'Home',
+    distance_miles: activity?.distance_miles || '',
+    duration_minutes: activity?.duration_minutes || '',
     tags: activity?.tags || [],
     links: activity?.links?.join('\n') || '',
-    repeatable: activity?.repeatable || false,
-    privacy: activity?.privacy || 'shared',
+    is_repeatable: activity?.is_repeatable || false,
+    privacy: activity?.privacy || 'Shared',
   });
 
   const [customTag, setCustomTag] = useState('');
@@ -54,6 +55,8 @@ export default function ActivityForm({ open, onClose, activity = null }) {
         .split('\n')
         .map((l) => l.trim())
         .filter(Boolean),
+      distance_miles: form.distance_miles !== '' ? form.distance_miles : null,
+      duration_minutes: form.duration_minutes !== '' ? form.duration_minutes : null,
     };
 
     try {
@@ -104,9 +107,9 @@ export default function ActivityForm({ open, onClose, activity = null }) {
               <button
                 key={level}
                 type="button"
-                onClick={() => handleChange('effort', level)}
+                onClick={() => handleChange('effort_level', level)}
                 className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
-                  form.effort === level
+                  form.effort_level === level
                     ? level === 'Low'
                       ? 'bg-green-700 text-white'
                       : level === 'Medium'
@@ -129,9 +132,9 @@ export default function ActivityForm({ open, onClose, activity = null }) {
               <button
                 key={loc}
                 type="button"
-                onClick={() => handleChange('location', loc)}
+                onClick={() => handleChange('location_type', loc)}
                 className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
-                  form.location === loc
+                  form.location_type === loc
                     ? 'bg-violet-600 text-white'
                     : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
                 }`}
@@ -147,8 +150,8 @@ export default function ActivityForm({ open, onClose, activity = null }) {
           <label className="mb-1 block text-sm font-medium text-gray-300">Distance</label>
           <input
             type="text"
-            value={form.distance}
-            onChange={(e) => handleChange('distance', e.target.value)}
+            value={form.distance_miles}
+            onChange={(e) => handleChange('distance_miles', e.target.value)}
             placeholder="e.g., 5 miles"
             className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none"
           />
@@ -159,8 +162,8 @@ export default function ActivityForm({ open, onClose, activity = null }) {
           <label className="mb-1 block text-sm font-medium text-gray-300">Duration</label>
           <input
             type="text"
-            value={form.duration}
-            onChange={(e) => handleChange('duration', e.target.value)}
+            value={form.duration_minutes}
+            onChange={(e) => handleChange('duration_minutes', e.target.value)}
             placeholder="e.g., 2 hours"
             className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none"
           />
@@ -170,7 +173,7 @@ export default function ActivityForm({ open, onClose, activity = null }) {
         <div>
           <label className="mb-2 block text-sm font-medium text-gray-300">Tags</label>
           <div className="flex flex-wrap gap-2 mb-2">
-            {PREDEFINED_TAGS.map((tag) => (
+            {availableTags.map((tag) => (
               <button
                 key={tag}
                 type="button"
@@ -203,10 +206,10 @@ export default function ActivityForm({ open, onClose, activity = null }) {
             </button>
           </div>
           {/* Show custom tags */}
-          {form.tags.filter((t) => !PREDEFINED_TAGS.includes(t)).length > 0 && (
+          {form.tags.filter((t) => !availableTags.includes(t)).length > 0 && (
             <div className="mt-2 flex flex-wrap gap-2">
               {form.tags
-                .filter((t) => !PREDEFINED_TAGS.includes(t))
+                .filter((t) => !availableTags.includes(t))
                 .map((tag) => (
                   <span
                     key={tag}
@@ -239,14 +242,14 @@ export default function ActivityForm({ open, onClose, activity = null }) {
           <span className="text-sm text-gray-300">Repeatable</span>
           <button
             type="button"
-            onClick={() => handleChange('repeatable', !form.repeatable)}
+            onClick={() => handleChange('is_repeatable', !form.is_repeatable)}
             className={`relative h-6 w-11 rounded-full transition-colors ${
-              form.repeatable ? 'bg-indigo-600' : 'bg-gray-700'
+              form.is_repeatable ? 'bg-indigo-600' : 'bg-gray-700'
             }`}
           >
             <span
               className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
-                form.repeatable ? 'translate-x-5' : ''
+                form.is_repeatable ? 'translate-x-5' : ''
               }`}
             />
           </button>
@@ -255,7 +258,7 @@ export default function ActivityForm({ open, onClose, activity = null }) {
         <div className="flex items-center justify-between">
           <span className="text-sm text-gray-300">Privacy</span>
           <div className="flex gap-2">
-            {['shared', 'private'].map((val) => (
+            {['Shared', 'Private'].map((val) => (
               <button
                 key={val}
                 type="button"

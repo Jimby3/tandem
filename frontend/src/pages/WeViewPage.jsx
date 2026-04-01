@@ -1,54 +1,42 @@
 import { useEffect, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { fetchActivities } from '../store/slices/activitiesSlice';
+import { useDispatch } from 'react-redux';
+import { fetchActivities, deleteActivity } from '../store/slices/activitiesSlice';
+import { requestDeletion } from '../store/slices/deletionRequestsSlice';
 import { addNotification } from '../store/slices/notificationsSlice';
-import { fetchReadyToScore, submitScore } from '../store/slices/scoresSlice';
 import FilterBar from '../components/WeView/FilterBar';
 import ActivityList from '../components/WeView/ActivityList';
 import ActivityForm from '../components/WeView/ActivityForm';
 import ActivityDetail from '../components/WeView/ActivityDetail';
 import CountdownWidget from '../components/Scheduling/CountdownWidget';
-import ReadyToScoreBanner from '../components/Scoring/ReadyToScoreBanner';
-import ScoreForm from '../components/Scoring/ScoreForm';
-import Modal from '../components/Common/Modal';
 
 export default function WeViewPage() {
   const dispatch = useDispatch();
-  const items = useSelector((state) => state.activities.items);
 
   const [showActivityForm, setShowActivityForm] = useState(false);
   const [selectedActivity, setSelectedActivity] = useState(null);
   const [editActivity, setEditActivity] = useState(null);
-  const [scoringActivity, setScoringActivity] = useState(null);
-  const [showScoreModal, setShowScoreModal] = useState(false);
 
   useEffect(() => {
     dispatch(fetchActivities());
   }, [dispatch]);
 
-  const readyToScore = useSelector((state) => state.scores.readyToScore);
-
-  useEffect(() => {
-    dispatch(fetchReadyToScore());
-  }, [dispatch]);
-
-  const handleScoreSubmit = async (score) => {
-    if (!scoringActivity) return;
+  const handleDelete = async (id) => {
     try {
-      await dispatch(submitScore({ activityId: scoringActivity.id, score })).unwrap();
-      dispatch(addNotification({ type: 'success', message: 'Score submitted!' }));
-      dispatch(fetchActivities());
+      await dispatch(deleteActivity(id)).unwrap();
+      dispatch(addNotification({ type: 'success', message: 'Activity deleted' }));
+      setSelectedActivity(null);
     } catch {
-      dispatch(addNotification({ type: 'error', message: 'Failed to submit score' }));
+      dispatch(addNotification({ type: 'error', message: 'Failed to delete activity' }));
     }
-    setShowScoreModal(false);
-    setScoringActivity(null);
   };
 
-  const handleReadyToScoreClick = () => {
-    if (readyToScore.length > 0) {
-      setScoringActivity(readyToScore[0]);
-      setShowScoreModal(true);
+  const handleRequestDeletion = async (activity) => {
+    try {
+      await dispatch(requestDeletion({ activityId: activity.id })).unwrap();
+      dispatch(addNotification({ type: 'success', message: 'Deletion request sent' }));
+      setSelectedActivity(null);
+    } catch {
+      dispatch(addNotification({ type: 'error', message: 'Failed to send deletion request' }));
     }
   };
 
@@ -57,16 +45,11 @@ export default function WeViewPage() {
       <div className="mx-auto max-w-2xl px-4 pt-6 space-y-4">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-gray-100">We View</h1>
+          <h1 className="text-2xl font-bold text-gray-100">Activities</h1>
         </div>
 
         {/* Countdown widget */}
         <CountdownWidget />
-
-        {/* Ready to score banner */}
-        {readyToScore.length > 0 && (
-          <ReadyToScoreBanner count={readyToScore.length} onClick={handleReadyToScoreClick} />
-        )}
 
         {/* Filter bar */}
         <FilterBar />
@@ -98,25 +81,17 @@ export default function WeViewPage() {
           setSelectedActivity(null);
           setEditActivity(act);
         }}
+        onDelete={handleDelete}
+        onRequestDeletion={handleRequestDeletion}
       />
 
       {/* Activity edit form modal */}
       <ActivityForm
+        key={editActivity?.id}
         open={!!editActivity}
         onClose={() => setEditActivity(null)}
         activity={editActivity}
       />
-
-      {/* Score form modal */}
-      <Modal open={showScoreModal} onClose={() => setShowScoreModal(false)} title="Rate This Activity">
-        {scoringActivity && (
-          <ScoreForm
-            activity={scoringActivity}
-            onSubmit={handleScoreSubmit}
-            onClose={() => setShowScoreModal(false)}
-          />
-        )}
-      </Modal>
     </div>
   );
 }

@@ -21,10 +21,20 @@ export const proposeSchedule = createAsyncThunk('schedule/propose', async (data,
 
 export const respondToSchedule = createAsyncThunk('schedule/respond', async ({ id, status }, { rejectWithValue }) => {
   try {
-    const res = await api.patch(`/schedule/${id}`, { status });
+    const endpoint = status === 'confirmed' ? `/schedule/${id}/confirm` : `/schedule/${id}/cancel`;
+    const res = await api.patch(endpoint);
     return res.data;
   } catch (err) {
     return rejectWithValue(err.response?.data?.error || 'Failed to respond to schedule');
+  }
+});
+
+export const fetchPendingSchedules = createAsyncThunk('schedule/fetchPending', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/schedule/pending');
+    return res.data;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.error || 'Failed to fetch pending schedules');
   }
 });
 
@@ -83,6 +93,9 @@ const scheduleSlice = createSlice({
       if (updated.status === 'confirmed') {
         state.items.push(updated);
       }
+    });
+    builder.addCase(fetchPendingSchedules.fulfilled, (state, action) => {
+      state.pending = action.payload;
     });
   },
 });
