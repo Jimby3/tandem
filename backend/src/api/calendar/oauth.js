@@ -10,14 +10,11 @@ import CalendarToken from '../../models/CalendarToken.js';
 
 const router = Router();
 
-// All calendar routes require authentication
-router.use(authenticateToken);
-
 /**
  * POST /api/calendar/connect
  * Returns Google OAuth2 URL for user to authorize calendar access
  */
-router.post('/connect', async (req, res) => {
+router.post('/connect', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
     const authUrl = getAuthUrl(userId);
@@ -41,6 +38,7 @@ router.post('/connect', async (req, res) => {
  * GET /api/calendar/callback
  * Handles OAuth2 callback from Google
  * Query params: code, state (userId)
+ * Note: This endpoint is public (no auth) because Google redirects here
  */
 router.get('/callback', async (req, res) => {
   try {
@@ -48,34 +46,47 @@ router.get('/callback', async (req, res) => {
     const userId = parseInt(state, 10);
 
     if (!code) {
-      return res.status(400).json({
-        success: false,
-        message: 'Authorization code is required',
-      });
+      return res.status(400).send(`
+        <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
+          <h2>❌ Authorization Failed</h2>
+          <p>Missing authorization code from Google</p>
+          <p><a href="/">Return to Tandem</a></p>
+        </body></html>
+      `);
     }
 
-    if (!userId || userId !== req.user.id) {
-      return res.status(403).json({
-        success: false,
-        message: 'Invalid user state',
-      });
+    if (!userId) {
+      return res.status(400).send(`
+        <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
+          <h2>❌ Invalid State</h2>
+          <p>User ID missing from OAuth state</p>
+          <p><a href="/">Return to Tandem</a></p>
+        </body></html>
+      `);
     }
 
     const token = await handleOAuthCallback(code, userId);
 
-    res.json({
-      success: true,
-      message: 'Calendar connected successfully',
-      connected: true,
-      connectedAt: token.created_at,
-    });
+    // Success - redirect back to settings with success message
+    res.send(`
+      <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
+        <h2>✅ Calendar Connected!</h2>
+        <p>Your Google Calendar is now connected to Tandem.</p>
+        <p><a href="/">Return to Tandem</a></p>
+        <script>
+          setTimeout(() => window.close(), 2000);
+        </script>
+      </body></html>
+    `);
   } catch (error) {
     console.error('Calendar callback error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to connect calendar',
-      error: error.message,
-    });
+    res.status(500).send(`
+      <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
+        <h2>❌ Connection Failed</h2>
+        <p>${error.message}</p>
+        <p><a href="/">Return to Tandem</a></p>
+      </body></html>
+    `);
   }
 });
 
@@ -83,7 +94,7 @@ router.get('/callback', async (req, res) => {
  * GET /api/calendar/status
  * Get current calendar connection status for user
  */
-router.get('/status', async (req, res) => {
+router.get('/status', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
     const token = await CalendarToken.findOne(userId);
@@ -116,7 +127,7 @@ router.get('/status', async (req, res) => {
  * POST /api/calendar/disconnect
  * Removes user's calendar connection
  */
-router.post('/disconnect', async (req, res) => {
+router.post('/disconnect', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
     const deleted = await disconnectCalendar(userId);
