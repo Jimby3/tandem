@@ -21,10 +21,15 @@ Tandem runs on **two ports** with a shared database:
 ## Port Details
 
 ### Port 3001 - Development
-- Hot-reload enabled
-- Instant feedback on code changes
+- Hot-reload enabled for **frontend only**
+- Instant feedback on frontend code changes
 - No build step required
 - Access: http://home-server.tail7ea870.ts.net:3001
+
+**If changes don't appear:**
+```bash
+docker restart tandem_frontend
+```
 
 ### Port 3000 - Production
 - Built/optimized static files
@@ -34,8 +39,14 @@ Tandem runs on **two ports** with a shared database:
 
 ### Port 5000 - Backend
 - Shared by both dev and prod frontends
+- **No hot-reload** - requires restart for code changes
 - Restart required for .env changes: `docker restart tandem_backend`
 - Access: http://home-server.tail7ea870.ts.net:5000
+
+**Quick backend restart:**
+```bash
+docker restart tandem_backend
+```
 
 ## Important Notes
 
