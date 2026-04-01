@@ -6,6 +6,7 @@ import {
   handleOAuthCallback,
   disconnectCalendar,
 } from '../../services/calendarService.js';
+import CalendarToken from '../../models/CalendarToken.js';
 
 const router = Router();
 
@@ -73,6 +74,39 @@ router.get('/callback', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to connect calendar',
+      error: error.message,
+    });
+  }
+});
+
+/**
+ * GET /api/calendar/status
+ * Get current calendar connection status for user
+ */
+router.get('/status', async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const token = await CalendarToken.findOne(userId);
+
+    if (!token) {
+      return res.status(404).json({
+        success: false,
+        connected: false,
+        message: 'No calendar connection found',
+      });
+    }
+
+    res.json({
+      success: true,
+      connected: true,
+      connectedAt: token.created_at,
+      provider: token.provider,
+    });
+  } catch (error) {
+    console.error('Calendar status error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch calendar status',
       error: error.message,
     });
   }
