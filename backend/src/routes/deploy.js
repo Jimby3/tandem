@@ -47,6 +47,11 @@ function rebuildProdContainer() {
       console.error('[docker-compose error]', data.toString().trim());
     });
 
+    child.on('error', (error) => {
+      console.error('Failed to start docker-compose process:', error);
+      reject(new Error(`Failed to execute docker-compose: ${error.message}`));
+    });
+
     child.on('close', (code) => {
       if (code === 0) {
         console.log('Prod deployment successful');
