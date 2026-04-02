@@ -67,7 +67,7 @@ router.get('/callback', async (req, res) => {
 
     const token = await handleOAuthCallback(code, userId);
 
-    // Success - redirect back to frontend
+    // Success - redirect back to frontend settings
     const frontendUrl = process.env.FRONTEND_URL || 'http://home-server.tail7ea870.ts.net:3001';
     
     res.send(`
@@ -77,7 +77,7 @@ router.get('/callback', async (req, res) => {
         <p>Redirecting you back...</p>
         <script>
           setTimeout(() => {
-            window.location.href = '${frontendUrl}';
+            window.location.href = '${frontendUrl}/#/settings';
           }, 1500);
         </script>
       </body></html>
