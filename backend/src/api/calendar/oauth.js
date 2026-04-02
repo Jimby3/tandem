@@ -67,7 +67,7 @@ router.get('/callback', async (req, res) => {
 
     const token = await handleOAuthCallback(code, userId);
 
-    // Success - redirect back to frontend settings
+    // Success - redirect back to frontend
     const frontendUrl = process.env.FRONTEND_URL || 'http://home-server.tail7ea870.ts.net:3001';
     
     res.send(`
@@ -77,7 +77,7 @@ router.get('/callback', async (req, res) => {
         <p>Redirecting you back...</p>
         <script>
           setTimeout(() => {
-            window.location.href = '${frontendUrl}/settings';
+            window.location.href = '${frontendUrl}';
           }, 1500);
         </script>
       </body></html>
@@ -89,7 +89,7 @@ router.get('/callback', async (req, res) => {
       <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
         <h2>❌ Connection Failed</h2>
         <p>${error.message}</p>
-        <p><a href="${frontendUrl}/settings">Return to Tandem Settings</a></p>
+        <p><a href="${frontendUrl}">Return to Tandem</a></p>
       </body></html>
     `);
   }
