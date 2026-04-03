@@ -16,8 +16,8 @@ Requirements for completing the scheduling, calendar, and notification milestone
 - [ ] **SCHED-05**: Either partner can cancel a scheduled activity (returns to "Ready to Schedule")
 - [ ] **SCHED-06**: Schedule proposal expires when proposed time passes without acceptance
 - [ ] **SCHED-07**: User can reschedule (new proposal with activity reference)
-- [ ] **SCHED-08**: Activity auto-completes when scheduled time passes
-- [ ] **SCHED-09**: If activity has duration estimate, end time is auto-calculated
+- [x] **SCHED-08**: Activity auto-completes when scheduled time passes
+- [x] **SCHED-09**: If activity has duration estimate, end time is auto-calculated
 
 ### Calendar Integration
 
@@ -136,8 +136,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SCHED-05 | Phase 2 | Pending |
 | SCHED-06 | Phase 2 | Pending |
 | SCHED-07 | Phase 2 | Pending |
-| SCHED-08 | Phase 4 | Pending |
-| SCHED-09 | Phase 4 | Pending |
+| SCHED-08 | Phase 4 | Complete |
+| SCHED-09 | Phase 4 | Complete |
 | CAL-01 | Phase 1 | Pending |
 | CAL-02 | Phase 1 | Pending |
 | CAL-03 | Phase 3 | Pending |
