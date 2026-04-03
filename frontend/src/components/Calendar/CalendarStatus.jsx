@@ -69,6 +69,12 @@ export default function CalendarStatus({ refreshTrigger = 0 }) {
         </p>
       )}
       
+      {status.timezone && (
+        <p className="mt-1 text-xs text-gray-400">
+          Timezone: <span className="text-green-300 font-mono">{status.timezone}</span>
+        </p>
+      )}
+      
       {status.lastSyncAt && (
         <p className="mt-1 text-xs text-gray-400">
           Last synced {formatRelativeTime(status.lastSyncAt)}

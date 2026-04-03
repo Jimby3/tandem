@@ -163,17 +163,65 @@ router.get('/status', authenticateToken, async (req, res) => {
       });
     }
 
+    // Get user timezone
+    const db = await import('../../config/database.js');
+    const result = await db.default.query('SELECT timezone FROM users WHERE id = $1', [userId]);
+    const userTimezone = result.rows[0]?.timezone || null;
+
     res.json({
       success: true,
       connected: true,
       connectedAt: token.created_at,
       provider: token.provider,
+      timezone: userTimezone,
     });
   } catch (error) {
     console.error('Calendar status error:', error);
     res.status(500).json({
       success: false,
       message: 'Failed to fetch calendar status',
+      error: error.message,
+    });
+  }
+});
+
+/**
+ * PUT /api/calendar/timezone
+ * Update user's calendar timezone
+ */
+router.put('/timezone', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { timezone } = req.body;
+
+    if (!timezone) {
+      return res.status(400).json({
+        success: false,
+        message: 'Timezone is required',
+      });
+    }
+
+    // Validate timezone format (basic IANA check)
+    if (!timezone.includes('/')) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid timezone format. Use IANA format (e.g., America/New_York)',
+      });
+    }
+
+    const db = await import('../../config/database.js');
+    await db.default.query('UPDATE users SET timezone = $1 WHERE id = $2', [timezone, userId]);
+
+    res.json({
+      success: true,
+      message: 'Timezone updated successfully',
+      timezone,
+    });
+  } catch (error) {
+    console.error('Update timezone error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to update timezone',
       error: error.message,
     });
   }

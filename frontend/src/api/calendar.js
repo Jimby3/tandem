@@ -12,7 +12,7 @@ export async function connectCalendar() {
 
 /**
  * Get calendar connection status for current user
- * @returns {Promise<{connected: boolean, connectedAt?: string}>}
+ * @returns {Promise<{connected: boolean, connectedAt?: string, timezone?: string}>}
  */
 export async function getCalendarStatus() {
   try {
@@ -24,6 +24,16 @@ export async function getCalendarStatus() {
     }
     throw error;
   }
+}
+
+/**
+ * Update user's calendar timezone
+ * @param {string} timezone - IANA timezone (e.g., 'America/New_York')
+ * @returns {Promise<{success: boolean, timezone: string}>}
+ */
+export async function updateTimezone(timezone) {
+  const response = await api.put('/api/calendar/timezone', { timezone });
+  return response.data;
 }
 
 /**
