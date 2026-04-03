@@ -20,12 +20,17 @@ const mockCreateCalendarEvent = jest.fn();
 const mockDeleteCalendarEvent = jest.fn();
 const mockUpdateCalendarEvent = jest.fn();
 const mockCheckConflicts = jest.fn();
+const mockCreateNotification = jest.fn();
 
 jest.unstable_mockModule('../src/services/calendarService.js', () => ({
   createCalendarEvent: mockCreateCalendarEvent,
   deleteCalendarEvent: mockDeleteCalendarEvent,
   updateCalendarEvent: mockUpdateCalendarEvent,
   checkConflicts: mockCheckConflicts,
+}));
+
+jest.unstable_mockModule('../src/services/notificationService.js', () => ({
+  createNotification: mockCreateNotification,
 }));
 
 const scheduleService = await import('../src/services/scheduleService.js');
@@ -39,10 +44,12 @@ describe('scheduleService calendar lifecycle behaviors', () => {
     mockDeleteCalendarEvent.mockClear();
     mockUpdateCalendarEvent.mockClear();
     mockCheckConflicts.mockClear();
+    mockCreateNotification.mockClear();
     mockCreateCalendarEvent.mockResolvedValue({ id: 'evt-default' });
     mockDeleteCalendarEvent.mockResolvedValue(undefined);
     mockUpdateCalendarEvent.mockResolvedValue({ id: 'evt-default' });
     mockCheckConflicts.mockResolvedValue([]);
+    mockCreateNotification.mockResolvedValue({ id: 1 });
   });
 
   describe('confirmSchedule', () => {
@@ -386,6 +393,51 @@ describe('scheduleService calendar lifecycle behaviors', () => {
           }),
         ],
       });
+    });
+
+    test('creates durable schedule_completed notifications for proposer and confirmer', async () => {
+      mockQuery
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 601,
+              activity_id: 71,
+              proposed_by_user_id: 1,
+              confirmed_by_user_id: 2,
+              proposer_calendar_event_id: null,
+              partner_calendar_event_id: null,
+              title: 'Museum Date',
+            },
+          ],
+        })
+        .mockResolvedValueOnce({ rows: [{ id: 601, activity_id: 71, status: 'Done' }] })
+        .mockResolvedValueOnce({ rows: [{ id: 71, status: 'Done' }] })
+        .mockResolvedValueOnce({ rows: [{ id: 88, activity_id: 71, completed_at: '2026-05-02T10:00:00.000Z' }] })
+        .mockResolvedValueOnce(undefined); // COMMIT
+
+      const result = await scheduleService.autoCompleteSchedules();
+
+      expect(result.completed[0].recipientUserIds).toEqual([1, 2]);
+      expect(mockCreateNotification).toHaveBeenCalledTimes(2);
+      expect(mockCreateNotification).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          type: 'schedule_completed',
+          message: expect.stringContaining('Museum Date'),
+          relatedActivityId: 71,
+          relatedScheduleId: 601,
+        })
+      );
+      expect(mockCreateNotification).toHaveBeenCalledWith(
+        2,
+        expect.objectContaining({
+          type: 'schedule_completed',
+          message: expect.stringContaining('Museum Date'),
+          relatedActivityId: 71,
+          relatedScheduleId: 601,
+        })
+      );
     });
   });
 

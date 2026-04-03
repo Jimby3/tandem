@@ -6,6 +6,7 @@ import {
   updateCalendarEvent,
   checkConflicts,
 } from './calendarService.js';
+import { createNotification } from './notificationService.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -94,11 +95,32 @@ async function completeScheduleTransition(client, schedule) {
     console.error('[completeScheduleTransition] Calendar update failed:', calErr.message);
   }
 
+  const recipientUserIds = [...new Set([
+    schedule.proposed_by_user_id,
+    schedule.confirmed_by_user_id,
+  ].filter((id) => Number.isInteger(id)))];
+
+  await Promise.all(
+    recipientUserIds.map(async (userId) => {
+      try {
+        await createNotification(userId, {
+          type: 'schedule_completed',
+          message: `"${schedule.title}" has been completed.`,
+          relatedActivityId: updatedSchedule.activity_id,
+          relatedScheduleId: updatedSchedule.id,
+        });
+      } catch (notificationErr) {
+        console.error('[completeScheduleTransition] Notification write failed:', notificationErr.message);
+      }
+    })
+  );
+
   return {
     completed: true,
     schedule: updatedSchedule,
     activity: activityResult.rows[0],
     completionLog: completionResult.rows[0],
+    recipientUserIds,
   };
 }
 
@@ -597,6 +619,7 @@ export async function autoCompleteSchedules() {
           scheduleStatus: result.schedule.status,
           activityStatus: result.activity.status,
           completedAt: result.completionLog.completed_at,
+          recipientUserIds: result.recipientUserIds || [],
           source: 'auto',
         });
       }
