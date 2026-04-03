@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import scheduleReducer, {
+  markScheduleDone,
   proposeSchedule,
   socketAutoCompleted,
   socketProposalExpired,
@@ -8,6 +9,7 @@ import scheduleReducer, {
 vi.mock('../../services/api', () => ({
   default: {
     post: vi.fn(),
+    patch: vi.fn(),
   },
 }));
 
@@ -91,5 +93,82 @@ describe('scheduleSlice lifecycle socket reconciliation', () => {
     expect(nextState.pending.map((s) => s.id)).toEqual([30]);
     expect(nextState.sentPending.map((s) => s.id)).toEqual([32]);
     expect(nextState.items.map((s) => s.id)).toEqual([20]);
+  });
+});
+
+describe('scheduleSlice markScheduleDone manual lifecycle', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test('thunk success calls PATCH /schedule/:id/done and returns completion payload', async () => {
+    const { default: api } = await import('../../services/api');
+    const payload = {
+      schedule: { id: 44, status: 'Done' },
+      activity: { id: 9, status: 'Done' },
+      completed: true,
+    };
+    api.patch.mockResolvedValue({ data: payload });
+
+    const dispatch = vi.fn((action) => action);
+    const getState = vi.fn(() => ({}));
+    const thunkAction = markScheduleDone({ id: 44 });
+    const result = await thunkAction(dispatch, getState, undefined);
+
+    expect(api.patch).toHaveBeenCalledWith('/schedule/44/done');
+    expect(result.type).toBe('schedule/markDone/fulfilled');
+    expect(result.payload).toEqual(payload);
+  });
+
+  test('thunk rejection keeps schedule collections and stores before start backend error', async () => {
+    const initialState = {
+      items: [{ id: 51 }],
+      pending: [{ id: 52 }],
+      sentPending: [{ id: 53 }],
+      next: { id: 51 },
+      lastAutoCompletedScheduleId: null,
+      loading: false,
+      error: null,
+    };
+
+    const action = {
+      type: markScheduleDone.rejected.type,
+      payload: 'cannot mark done before start',
+    };
+
+    const nextState = scheduleReducer(initialState, action);
+
+    expect(nextState.items).toEqual(initialState.items);
+    expect(nextState.pending).toEqual(initialState.pending);
+    expect(nextState.sentPending).toEqual(initialState.sentPending);
+    expect(nextState.next).toEqual(initialState.next);
+    expect(nextState.error).toBe('cannot mark done before start');
+  });
+
+  test('fulfilled reducer removes matching schedule from items/pending/sentPending and clears next', () => {
+    const initialState = {
+      items: [{ id: 71 }, { id: 72 }],
+      pending: [{ id: 71 }, { id: 73 }],
+      sentPending: [{ id: 71 }, { id: 74 }],
+      next: { id: 71, activity_title: 'Picnic' },
+      lastAutoCompletedScheduleId: null,
+      loading: false,
+      error: null,
+    };
+
+    const action = {
+      type: markScheduleDone.fulfilled.type,
+      payload: {
+        schedule: { id: 71, status: 'Done' },
+        activity: { id: 999, status: 'Done' },
+        completed: true,
+      },
+    };
+
+    const nextState = scheduleReducer(initialState, action);
+    expect(nextState.items.map((s) => s.id)).toEqual([72]);
+    expect(nextState.pending.map((s) => s.id)).toEqual([73]);
+    expect(nextState.sentPending.map((s) => s.id)).toEqual([74]);
+    expect(nextState.next).toBeNull();
   });
 });
