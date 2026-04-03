@@ -48,6 +48,7 @@ describe('scheduleSlice lifecycle socket reconciliation', () => {
       pending: [{ id: 10 }, { id: 12 }],
       sentPending: [{ id: 10 }, { id: 13 }],
       next: { id: 10, activity_title: 'Dinner' },
+      lastAutoCompletedScheduleId: null,
       loading: false,
       error: null,
     };
@@ -66,6 +67,7 @@ describe('scheduleSlice lifecycle socket reconciliation', () => {
     expect(nextState.pending.map((s) => s.id)).toEqual([12]);
     expect(nextState.sentPending.map((s) => s.id)).toEqual([13]);
     expect(nextState.next).toBeNull();
+    expect(nextState.lastAutoCompletedScheduleId).toBe(10);
   });
 
   test('socketProposalExpired removes expired schedule from pending and sent pending lists', () => {
@@ -74,6 +76,7 @@ describe('scheduleSlice lifecycle socket reconciliation', () => {
       pending: [{ id: 30 }, { id: 31 }],
       sentPending: [{ id: 31 }, { id: 32 }],
       next: null,
+      lastAutoCompletedScheduleId: null,
       loading: false,
       error: null,
     };

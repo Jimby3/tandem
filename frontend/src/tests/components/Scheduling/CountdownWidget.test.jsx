@@ -36,6 +36,7 @@ describe('CountdownWidget lifecycle reconciliation', () => {
           pending: [],
           sentPending: [],
           next: null,
+          lastAutoCompletedScheduleId: null,
           loading: false,
           error: null,
         },

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchReadyToScore, submitScore } from '../store/slices/scoresSlice';
+import { fetchReadyToScore, fetchSentPendingScores, submitScore } from '../store/slices/scoresSlice';
 import { fetchActivities } from '../store/slices/activitiesSlice';
-import { fetchPendingSchedules, respondToSchedule } from '../store/slices/scheduleSlice';
+import { fetchPendingSchedules, fetchSentPendingSchedules, respondToSchedule } from '../store/slices/scheduleSlice';
 import {
   fetchPendingDeletionRequests,
+  fetchSentPendingDeletionRequests,
   approveDeletionRequest,
   rejectDeletionRequest,
 } from '../store/slices/deletionRequestsSlice';
@@ -15,16 +16,22 @@ import Modal from '../components/Common/Modal';
 export default function RequestsPage() {
   const dispatch = useDispatch();
   const readyToScore = useSelector((state) => state.scores.readyToScore);
+  const sentPendingScores = useSelector((state) => state.scores.sentPending);
   const pendingSchedules = useSelector((state) => state.schedule.pending);
+  const sentPendingSchedules = useSelector((state) => state.schedule.sentPending);
   const deletionRequests = useSelector((state) => state.deletionRequests.items);
+  const sentDeletionRequests = useSelector((state) => state.deletionRequests.sentItems);
 
   const [scoringActivity, setScoringActivity] = useState(null);
   const [showScoreModal, setShowScoreModal] = useState(false);
 
   useEffect(() => {
     dispatch(fetchReadyToScore());
+    dispatch(fetchSentPendingScores());
     dispatch(fetchPendingSchedules());
+    dispatch(fetchSentPendingSchedules());
     dispatch(fetchPendingDeletionRequests());
+    dispatch(fetchSentPendingDeletionRequests());
   }, [dispatch]);
 
   // ── Score handlers ──────────────────────────────────────────────────────────
@@ -88,6 +95,7 @@ export default function RequestsPage() {
     }
   };
 
+  const sentRequestsCount = sentPendingScores.length + sentPendingSchedules.length + sentDeletionRequests.length;
   const totalCount = readyToScore.length + pendingSchedules.length + deletionRequests.length;
 
   return (
@@ -166,9 +174,9 @@ export default function RequestsPage() {
                 >
                   <div>
                     <h3 className="font-medium text-gray-100">{schedule.activity_title}</h3>
-                    {schedule.scheduled_for && (
+                    {(schedule.scheduled_for || schedule.proposed_time) && (
                       <p className="mt-0.5 text-sm text-gray-400">
-                        {new Date(schedule.scheduled_for).toLocaleDateString(undefined, {
+                        {new Date(schedule.scheduled_for || schedule.proposed_time).toLocaleDateString(undefined, {
                           weekday: 'short',
                           month: 'short',
                           day: 'numeric',
@@ -250,6 +258,64 @@ export default function RequestsPage() {
               ))}
             </div>
           )}
+        </section>
+
+        {/* ── Sent Requests ─────────────────────────────────────────────────── */}
+        <section>
+          <details className="rounded-xl bg-gray-900 p-4" open={sentRequestsCount > 0}>
+            <summary className="cursor-pointer list-none">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold text-gray-200">Sent Requests</h2>
+                {sentRequestsCount > 0 && (
+                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-sky-700 px-1.5 text-xs font-bold text-white">
+                    {sentRequestsCount}
+                  </span>
+                )}
+              </div>
+            </summary>
+
+            {sentRequestsCount === 0 ? (
+              <div className="mt-3 rounded-lg bg-gray-950 p-4 text-center text-gray-500">
+                <p>No outgoing pending requests</p>
+              </div>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {sentPendingScores.map((activity) => (
+                  <div key={`sent-score-${activity.id}`} className="rounded-lg bg-gray-950 p-3">
+                    <p className="font-medium text-gray-100">{activity.title}</p>
+                    <p className="mt-1 text-xs text-sky-400">Scoring request pending</p>
+                  </div>
+                ))}
+
+                {sentPendingSchedules.map((schedule) => (
+                  <div key={`sent-schedule-${schedule.id}`} className="rounded-lg bg-gray-950 p-3">
+                    <p className="font-medium text-gray-100">{schedule.activity_title}</p>
+                    {(schedule.scheduled_for || schedule.proposed_time) && (
+                      <p className="text-sm text-gray-400">
+                        Proposed for{' '}
+                        {new Date(schedule.scheduled_for || schedule.proposed_time).toLocaleDateString(undefined, {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </p>
+                    )}
+                    <p className="mt-1 text-xs text-sky-400">Schedule request pending</p>
+                  </div>
+                ))}
+
+                {sentDeletionRequests.map((req) => (
+                  <div key={`sent-delete-${req.id}`} className="rounded-lg bg-gray-950 p-3">
+                    <p className="font-medium text-gray-100">{req.activity_title}</p>
+                    {req.reason && <p className="mt-0.5 text-sm text-gray-400 italic">"{req.reason}"</p>}
+                    <p className="mt-1 text-xs text-sky-400">Deletion request pending</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </details>
         </section>
       </div>
 

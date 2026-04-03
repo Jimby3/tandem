@@ -3,7 +3,14 @@ import { useDispatch } from 'react-redux';
 import { io } from 'socket.io-client';
 import { addNotification } from '../store/slices/notificationsSlice';
 import { createActivity, updateActivity, deleteActivity } from '../store/slices/activitiesSlice';
-import { socketProposed, socketConfirmed, socketCancelled } from '../store/slices/scheduleSlice';
+import {
+  socketProposed,
+  socketConfirmed,
+  socketCancelled,
+  socketDeclined,
+  socketAutoCompleted,
+  socketProposalExpired,
+} from '../store/slices/scheduleSlice';
 import { socketCreated, socketUpdated, socketDeleted } from '../store/slices/rememberSlice';
 import {
   socketSessionCreated,
@@ -97,6 +104,50 @@ export default function useSocket(token, userId) {
           message: `Activity cancelled: ${schedule.activity_title || 'an activity'}`,
         })
       );
+    });
+
+    socket.on('scheduleDeclined', (schedule) => {
+      dispatch(socketDeclined(schedule));
+      dispatch(
+        addNotification({
+          type: 'info',
+          message: `Activity declined: ${schedule.activity_title || 'an activity'}`,
+        })
+      );
+    });
+
+    socket.on('scheduleAutoCompleted', (payload) => {
+      dispatch(socketAutoCompleted(payload));
+      dispatch(
+        addNotification({
+          type: 'success',
+          message: `Activity completed: ${payload?.activityTitle || 'an activity'}`,
+        })
+      );
+    });
+
+    socket.on('schedulesAutoCompleted', ({ count }) => {
+      if (count > 0) {
+        dispatch(
+          addNotification({
+            type: 'info',
+            message: `${count} schedule${count > 1 ? 's were' : ' was'} auto-completed`,
+          })
+        );
+      }
+    });
+
+    socket.on('proposalsExpired', (payload) => {
+      dispatch(socketProposalExpired(payload));
+      const count = payload?.count || payload?.expired?.length || 0;
+      if (count > 0) {
+        dispatch(
+          addNotification({
+            type: 'info',
+            message: `${count} schedule proposal${count > 1 ? 's' : ''} expired`,
+          })
+        );
+      }
     });
 
     // ── Remember events ──────────────────────────────────────────────────────

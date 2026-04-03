@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import api from '../../services/api';
 
 function getCountdown(targetDate) {
@@ -17,6 +18,9 @@ function getCountdown(targetDate) {
 }
 
 export default function CountdownWidget() {
+  const nextSchedule = useSelector((state) => state.schedule.next);
+  const confirmedSchedules = useSelector((state) => state.schedule.items);
+  const lastAutoCompletedScheduleId = useSelector((state) => state.schedule.lastAutoCompletedScheduleId);
   const [upcoming, setUpcoming] = useState(null);
   const [countdown, setCountdown] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -29,10 +33,27 @@ export default function CountdownWidget() {
   }, []);
 
   useEffect(() => {
-    if (!upcoming?.scheduled_at) return;
+    if (nextSchedule) {
+      setUpcoming(nextSchedule);
+      return;
+    }
+    if (!nextSchedule && confirmedSchedules.length === 0) {
+      setUpcoming(null);
+    }
+  }, [nextSchedule, confirmedSchedules.length]);
+
+  useEffect(() => {
+    if (lastAutoCompletedScheduleId && upcoming?.id === lastAutoCompletedScheduleId) {
+      setUpcoming(null);
+    }
+  }, [lastAutoCompletedScheduleId, upcoming]);
+
+  useEffect(() => {
+    const targetTime = upcoming?.proposed_time ?? upcoming?.scheduled_at;
+    if (!targetTime) return;
 
     const update = () => {
-      const cd = getCountdown(upcoming.scheduled_at);
+      const cd = getCountdown(targetTime);
       setCountdown(cd);
     };
 
@@ -41,7 +62,15 @@ export default function CountdownWidget() {
     return () => clearInterval(interval);
   }, [upcoming]);
 
-  if (loading || !upcoming || !countdown) return null;
+  if (loading) return null;
+
+  if (!upcoming || !countdown) {
+    return (
+      <div className="rounded-xl bg-gray-900/60 border border-gray-800 px-4 py-3 text-sm text-gray-400">
+        No scheduled activities yet. Propose one to start your countdown.
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-xl bg-indigo-950/60 border border-indigo-800/50 px-4 py-3">
