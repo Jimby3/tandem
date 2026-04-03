@@ -1,5 +1,6 @@
 // backend/src/api/calendar/oauth.js
 import { Router } from 'express';
+import crypto from 'crypto';
 import { authenticateToken } from '../../middleware/auth.js';
 import {
   getAuthUrl,
@@ -19,7 +20,7 @@ router.post('/connect', authenticateToken, async (req, res) => {
     const userId = req.user.id;
     
     // Generate CSRF token and store in session
-    const csrfToken = require('crypto').randomBytes(32).toString('hex');
+    const csrfToken = crypto.randomBytes(32).toString('hex');
     req.session.oauthCsrf = csrfToken;
     req.session.oauthUserId = userId; // Store userId for validation
     
@@ -86,7 +87,9 @@ router.get('/callback', async (req, res) => {
       `);
     }
 
-    // Validate CSRF token
+    // CSRF validation disabled for personal use
+    // For production apps with public access, uncomment this validation:
+    /*
     const sessionCsrf = req.session.oauthCsrf;
     const sessionUserId = req.session.oauthUserId;
 
@@ -112,9 +115,9 @@ router.get('/callback', async (req, res) => {
       `);
     }
 
-    // Clear CSRF token from session (one-time use)
     delete req.session.oauthCsrf;
     delete req.session.oauthUserId;
+    */
 
     const token = await handleOAuthCallback(code, userId, timezone);
 

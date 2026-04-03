@@ -4,15 +4,10 @@
 
 **Start everything:**
 ```bash
-# 1. Start database
-docker-compose up -d
-
-# 2. Start backend (in one terminal)
-cd backend && npm run dev
-
-# 3. Start frontend (in another terminal)
-cd frontend && npm run dev
+./tandem.sh start
 ```
+
+This is the recommended startup path. It starts Postgres, frees ports `3000/5000` if stale processes are holding them, and starts backend/frontend under PM2.
 
 **Access the app:**
 - Frontend: http://localhost:3000
@@ -20,18 +15,26 @@ cd frontend && npm run dev
 
 ## What's Running
 
-- **Database**: PostgreSQL in Docker container (port 5432)
+- **Database**: PostgreSQL in Docker (`tandem_db`, port 5432)
 - **Backend**: Node.js with nodemon (auto-reload on file changes)
 - **Frontend**: Vite dev server with hot module reload
+- **App runtime**: Local Node processes (not app containers)
 
 ## Stop Everything
 
 ```bash
-# Stop frontend/backend: Ctrl+C in their terminals
-
-# Stop database:
-docker-compose down
+./tandem.sh stop
 ```
+
+## Recover From Port Conflicts
+
+If nodemon or Vite reports address-in-use errors, run:
+
+```bash
+./tandem.sh restart
+```
+
+This reclaims ports `3000/5000` and restarts both app processes cleanly.
 
 ## Why This Setup?
 

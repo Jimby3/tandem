@@ -15,3 +15,4 @@
 - [x] Expand Requests page: add pending scoring, pending scheduling, and pending deletion sections; allow sending deletion requests to the activity owner *(2026-03-31)*
 - [x] Show average score on each activity; sort by average score by default; display on activity summary/detail page *(2026-03-31)*
 - [x] Reorder bottom navigation tabs to: Activities, Requests, Right Now, Remember, Settings *(2026-03-31)*
+- [ ] Requests page: add a collapsible "Sent Requests" section for outgoing pending requests (deletion, schedules, activities) *(2026-04-03)*

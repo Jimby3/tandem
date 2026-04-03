@@ -71,14 +71,10 @@ Tandem is a mobile-first PWA that helps couples remove friction from planning ti
 ## Platform Requirements
 - Node.js 22.x or higher
 - npm (comes with Node.js)
-- Docker and Docker Compose (for containerized development)
-- Docker container stack
+- Docker and Docker Compose (for PostgreSQL only)
 - PostgreSQL 14+ (via Docker image `postgres:14-alpine`)
-- Node.js 22-alpine runtime (in Docker)
-- Docker Compose orchestration (see `/home/jimby/tandem/docker-compose.yml`)
-- Three services: PostgreSQL, Express backend, Vite frontend
-- Networking: Docker bridge network `tandem_net`
-- Volume: Named PostgreSQL data volume `tandem_pgdata`
+- Backend and frontend run as local Node processes (PM2 or direct npm scripts)
+- Docker Compose orchestration is used for DB service (`/home/jimby/tandem/docker-compose.yml`)
 <!-- GSD:stack-end -->
 
 <!-- GSD:conventions-start source:CONVENTIONS.md -->

@@ -18,7 +18,6 @@ import suggestionsRouter from './routes/suggestions.js';
 import tinderRouter from './routes/tinder.js';
 import deletionRequestsRouter from './routes/deletionRequests.js';
 import calendarOAuthRouter from './api/calendar/oauth.js';
-import deployRouter from './routes/deploy.js';
 import { errorHandler } from './middleware/auth.js';
 
 // ── Express app ──────────────────────────────────────────────────────────────
@@ -74,7 +73,6 @@ app.use('/suggestions', suggestionsRouter);
 app.use('/tinder', tinderRouter);
 app.use('/deletion-requests', deletionRequestsRouter);
 app.use('/api/calendar', calendarOAuthRouter);
-app.use('/api', deployRouter);
 
 // ── Error handler (must be last) ─────────────────────────────────────────────
 

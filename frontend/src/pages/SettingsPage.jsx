@@ -5,7 +5,6 @@ import { addNotification } from '../store/slices/notificationsSlice';
 import api from '../services/api';
 import SuggestionsForm from '../components/Settings/SuggestionsForm';
 import NotificationSettings from '../components/Settings/NotificationSettings';
-import PromoteButton from '../components/PromoteButton';
 import CalendarStatus from '../components/Calendar/CalendarStatus';
 import CalendarConnectButton from '../components/Calendar/CalendarConnectButton';
 import { disconnectCalendar } from '../api/calendar';
@@ -80,15 +79,6 @@ export default function SettingsPage() {
               {disconnecting ? 'Disconnecting...' : 'Disconnect'}
             </button>
           </div>
-        </div>
-
-        {/* Deployment */}
-        <div className="rounded-xl bg-gray-900 p-4 space-y-3">
-          <div>
-            <h3 className="text-sm font-semibold text-gray-200">Deployment</h3>
-            <p className="mt-0.5 text-xs text-gray-500">Promote dev to production</p>
-          </div>
-          <PromoteButton variant="inline" />
         </div>
 
         {/* Data export */}
