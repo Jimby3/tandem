@@ -68,8 +68,8 @@ describe('ConfirmedSchedulesPanel', () => {
 
     expect(screen.getByText(/Future Picnic/i)).toBeTruthy();
     expect(screen.getByText(/Started Board Game/i)).toBeTruthy();
-    expect(screen.getByText(/Upcoming/i)).toBeTruthy();
-    expect(screen.getByText(/Started/i)).toBeTruthy();
+    expect(screen.getByText('Upcoming')).toBeTruthy();
+    expect(screen.getAllByText('Started').length).toBeGreaterThan(0);
   });
 
   test('started schedule mark done removes it after success', async () => {
