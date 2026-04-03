@@ -79,10 +79,13 @@ Plans:
   2. If activity has duration estimate, end time is calculated automatically
   3. User can manually mark activity "Done" anytime after scheduled start time
   4. Both partners receive notification when activity auto-completes
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- TBD
+- [x] 04-01-PLAN.md — Implement backend lifecycle completion contract (grace timing, manual done endpoint, realtime payloads)
+- [x] 04-02-PLAN.md — Persist completion notifications and reconcile frontend lifecycle state via sockets
+- [x] 04-03-PLAN.md — Close manual-done frontend plumbing gap (thunk + scheduleDone socket reconciliation)
+- [ ] 04-04-PLAN.md — Add confirmed schedule visibility and manual done UX with before-start rejection handling
 
 ### Phase 5: Notification System
 **Goal**: Users receive timely notifications via push with in-app fallback

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: verifying
-stopped_at: Completed 04-02-PLAN.md
-last_updated: "2026-04-03T19:07:34.096Z"
+stopped_at: Completed 04-03-PLAN.md
+last_updated: "2026-04-03T20:22:01.359Z"
 last_activity: 2026-04-03
 progress:
   total_phases: 7
-  completed_phases: 4
-  total_plans: 5
-  completed_plans: 5
+  completed_phases: 3
+  total_plans: 7
+  completed_plans: 6
   percent: 20
 ---
 
@@ -54,6 +54,7 @@ Progress: [██░░░░░░░░] 20%
 *Updated after each plan completion*
 | Phase 04 P01 | 31m | 3 tasks | 6 files |
 | Phase 04 P02 | 10m | 3 tasks | 8 files |
+| Phase 04 P03 | 2m | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,8 @@ Recent decisions affecting current work:
 - [Phase 04]: Auto-completion now returns structured payloads and emits per-schedule realtime events while preserving aggregate compatibility event.
 - [Phase 04]: Persist schedule_completed notifications in completion transition while keeping writes non-blocking.
 - [Phase 04]: Use scheduleSlice lifecycle reducers for socket reconciliation across countdown and requests views.
+- [Phase 04]: Reused socketAutoCompleted reducer path for scheduleDone events to avoid divergent lifecycle behavior.
+- [Phase 04]: Persist backend manual-done rejection payload in schedule.error for before-start UX messaging.
 
 ### Pending Todos
 
@@ -97,6 +100,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-03T19:07:34.094Z
-Stopped at: Completed 04-02-PLAN.md
+Last session: 2026-04-03T20:22:01.357Z
+Stopped at: Completed 04-03-PLAN.md
 Resume file: None
