@@ -94,6 +94,33 @@ describe('scheduleSlice lifecycle socket reconciliation', () => {
     expect(nextState.sentPending.map((s) => s.id)).toEqual([32]);
     expect(nextState.items.map((s) => s.id)).toEqual([20]);
   });
+
+  test('socketAutoCompleted reconciles scheduleDone payload shape using scheduleId and manual source', () => {
+    const initialState = {
+      items: [{ id: 81 }, { id: 82 }],
+      pending: [{ id: 81 }, { id: 83 }],
+      sentPending: [{ id: 81 }, { id: 84 }],
+      next: { id: 81, activity_title: 'Movie' },
+      lastAutoCompletedScheduleId: null,
+      loading: false,
+      error: null,
+    };
+
+    const nextState = scheduleReducer(
+      initialState,
+      socketAutoCompleted({
+        scheduleId: 81,
+        activityId: 303,
+        source: 'manual',
+      })
+    );
+
+    expect(nextState.items.map((s) => s.id)).toEqual([82]);
+    expect(nextState.pending.map((s) => s.id)).toEqual([83]);
+    expect(nextState.sentPending.map((s) => s.id)).toEqual([84]);
+    expect(nextState.next).toBeNull();
+    expect(nextState.lastAutoCompletedScheduleId).toBe(81);
+  });
 });
 
 describe('scheduleSlice markScheduleDone manual lifecycle', () => {

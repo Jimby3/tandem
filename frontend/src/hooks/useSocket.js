@@ -126,6 +126,16 @@ export default function useSocket(token, userId) {
       );
     });
 
+    socket.on('scheduleDone', (payload) => {
+      dispatch(socketAutoCompleted(payload));
+      dispatch(
+        addNotification({
+          type: 'success',
+          message: `Activity marked done: ${payload?.activityTitle || 'an activity'}`,
+        })
+      );
+    });
+
     socket.on('schedulesAutoCompleted', ({ count }) => {
       if (count > 0) {
         dispatch(
