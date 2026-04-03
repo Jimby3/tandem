@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: verifying
-stopped_at: Completed 04-03-PLAN.md
-last_updated: "2026-04-03T20:22:01.359Z"
+stopped_at: Completed 04-04-PLAN.md
+last_updated: "2026-04-03T20:28:01.581Z"
 last_activity: 2026-04-03
 progress:
   total_phases: 7
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
   percent: 20
 ---
 
@@ -55,6 +55,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 04 P01 | 31m | 3 tasks | 6 files |
 | Phase 04 P02 | 10m | 3 tasks | 8 files |
 | Phase 04 P03 | 2m | 3 tasks | 3 files |
+| Phase 04 P04 | 218s | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,8 @@ Recent decisions affecting current work:
 - [Phase 04]: Use scheduleSlice lifecycle reducers for socket reconciliation across countdown and requests views.
 - [Phase 04]: Reused socketAutoCompleted reducer path for scheduleDone events to avoid divergent lifecycle behavior.
 - [Phase 04]: Persist backend manual-done rejection payload in schedule.error for before-start UX messaging.
+- [Phase 04]: Reused one ConfirmedSchedulesPanel in both WeView and Requests for consistent done UX.
+- [Phase 04]: Surfaced backend before-start rejection text inline and via notifications in confirmed schedule management UI.
 
 ### Pending Todos
 
@@ -100,6 +103,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-03T20:22:01.357Z
-Stopped at: Completed 04-03-PLAN.md
+Last session: 2026-04-03T20:28:01.578Z
+Stopped at: Completed 04-04-PLAN.md
 Resume file: None

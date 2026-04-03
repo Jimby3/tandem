@@ -85,7 +85,7 @@ Plans:
 - [x] 04-01-PLAN.md — Implement backend lifecycle completion contract (grace timing, manual done endpoint, realtime payloads)
 - [x] 04-02-PLAN.md — Persist completion notifications and reconcile frontend lifecycle state via sockets
 - [x] 04-03-PLAN.md — Close manual-done frontend plumbing gap (thunk + scheduleDone socket reconciliation)
-- [ ] 04-04-PLAN.md — Add confirmed schedule visibility and manual done UX with before-start rejection handling
+- [x] 04-04-PLAN.md — Add confirmed schedule visibility and manual done UX with before-start rejection handling
 
 ### Phase 5: Notification System
 **Goal**: Users receive timely notifications via push with in-app fallback
