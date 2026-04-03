@@ -47,6 +47,18 @@ export const fetchSentPendingSchedules = createAsyncThunk('schedule/fetchSentPen
   }
 });
 
+export const markScheduleDone = createAsyncThunk(
+  'schedule/markDone',
+  async ({ id }, { rejectWithValue }) => {
+    try {
+      const res = await api.patch(`/schedule/${id}/done`);
+      return res.data;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.error || 'Failed to mark schedule done');
+    }
+  }
+);
+
 const initialState = {
   items: [],
   pending: [],
@@ -56,6 +68,16 @@ const initialState = {
   loading: false,
   error: null,
 };
+
+function removeScheduleById(state, scheduleId) {
+  if (scheduleId == null) return;
+  state.items = state.items.filter((s) => s.id !== scheduleId);
+  state.pending = state.pending.filter((s) => s.id !== scheduleId);
+  state.sentPending = state.sentPending.filter((s) => s.id !== scheduleId);
+  if (state.next?.id === scheduleId) {
+    state.next = null;
+  }
+}
 
 const scheduleSlice = createSlice({
   name: 'schedule',
@@ -98,12 +120,7 @@ const scheduleSlice = createSlice({
       const scheduleId = action.payload?.scheduleId ?? action.payload?.id;
       if (scheduleId == null) return;
       state.lastAutoCompletedScheduleId = scheduleId;
-      state.items = state.items.filter((s) => s.id !== scheduleId);
-      state.pending = state.pending.filter((s) => s.id !== scheduleId);
-      state.sentPending = state.sentPending.filter((s) => s.id !== scheduleId);
-      if (state.next?.id === scheduleId) {
-        state.next = null;
-      }
+      removeScheduleById(state, scheduleId);
     },
     socketProposalExpired(state, action) {
       const expiredIds = Array.isArray(action.payload?.expired)
@@ -171,6 +188,16 @@ const scheduleSlice = createSlice({
     });
     builder.addCase(fetchSentPendingSchedules.fulfilled, (state, action) => {
       state.sentPending = action.payload;
+    });
+    builder.addCase(markScheduleDone.pending, (state) => {
+      state.error = null;
+    });
+    builder.addCase(markScheduleDone.fulfilled, (state, action) => {
+      const scheduleId = action.payload?.schedule?.id ?? action.payload?.scheduleId ?? action.meta.arg?.id;
+      removeScheduleById(state, scheduleId);
+    });
+    builder.addCase(markScheduleDone.rejected, (state, action) => {
+      state.error = action.payload || action.error?.message || 'Failed to mark schedule done';
     });
   },
 });
