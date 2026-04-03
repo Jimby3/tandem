@@ -12,7 +12,7 @@ Tandem is completing its v1 milestone by adding scheduling, calendar integration
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [x] **Phase 1: Calendar Integration Foundation** - OAuth tokens, timezone handling, and calendar connection
+- [ ] **Phase 1: Calendar Integration Foundation** - OAuth tokens, timezone handling, and calendar connection (NEEDS REWORK: see RETROACTIVE_AUDIT.md)
 - [ ] **Phase 2: Core Scheduling & Countdown** - Propose/accept/cancel workflow and countdown widget
 - [ ] **Phase 3: Calendar Sync & Conflicts** - Write schedules to Google Calendar with conflict detection
 - [ ] **Phase 4: Auto-Completion & Lifecycle** - Automated activity completion and lifecycle management
@@ -26,12 +26,13 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Goal**: Users can securely connect their Google Calendar with automatic token refresh
 **Depends on**: Nothing (first phase)
 **Requirements**: CAL-01, CAL-02, CAL-07
+**Status**: 🔴 NEEDS REWORK - 65% implemented but with critical bugs (see RETROACTIVE_AUDIT.md)
 **Success Criteria** (what must be TRUE):
-  1. User can connect their Google Calendar via OAuth2 flow
-  2. OAuth tokens persist across sessions and refresh automatically before expiry
-  3. User can disconnect and reconnect their calendar from settings
-  4. All times are stored in UTC and displayed in user's local timezone correctly
-**Plans**: TBD
+  1. ✅ User can connect their Google Calendar via OAuth2 flow
+  2. ⚠️ OAuth tokens persist across sessions and refresh automatically before expiry (BUG: token expiry calculation)
+  3. ✅ User can disconnect and reconnect their calendar from settings
+  4. ❌ All times are stored in UTC and displayed in user's local timezone correctly (HARDCODED timezone)
+**Plans**: Will be recreated via /gsd-discuss-phase → /gsd-plan-phase workflow
 
 Plans:
 - TBD
