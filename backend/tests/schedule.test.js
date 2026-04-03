@@ -32,7 +32,13 @@ const scheduleService = await import('../src/services/scheduleService.js');
 
 describe('scheduleService calendar lifecycle behaviors', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    mockQuery.mockReset();
+    mockClient.release.mockReset();
+    mockConnect.mockClear();
+    mockCreateCalendarEvent.mockClear();
+    mockDeleteCalendarEvent.mockClear();
+    mockUpdateCalendarEvent.mockClear();
+    mockCheckConflicts.mockClear();
     mockCreateCalendarEvent.mockResolvedValue({ id: 'evt-default' });
     mockDeleteCalendarEvent.mockResolvedValue(undefined);
     mockUpdateCalendarEvent.mockResolvedValue({ id: 'evt-default' });
@@ -454,6 +460,26 @@ describe('scheduleService calendar lifecycle behaviors', () => {
       await expect(
         scheduleService.markScheduleDone(403, 1, new Date('2020-01-01T00:00:00.000Z'))
       ).rejects.toMatchObject({ statusCode: expect.any(Number) });
+    });
+  });
+
+  describe('archive guard', () => {
+    test('archive/unarchive does not call calendar mutation side effects', async () => {
+      mockQuery
+        .mockResolvedValueOnce({ rows: [{ id: 10, created_by_user_id: 1 }] }) // select archive
+        .mockResolvedValueOnce({ rows: [{ id: 10, status: 'Archived' }] }) // update archive
+        .mockResolvedValueOnce({ rows: [] }) // fetch tags
+        .mockResolvedValueOnce({ rows: [{ id: 10, created_by_user_id: 1, status: 'Archived' }] }) // select unarchive
+        .mockResolvedValueOnce({ rows: [{ id: 10, status: 'Done' }] }) // update unarchive
+        .mockResolvedValueOnce({ rows: [] }); // fetch tags
+
+      const activityService = await import('../src/services/activityService.js');
+      await activityService.archiveActivity(10, 1);
+      await activityService.unarchiveActivity(10, 1);
+
+      expect(mockCreateCalendarEvent).not.toHaveBeenCalled();
+      expect(mockDeleteCalendarEvent).not.toHaveBeenCalled();
+      expect(mockUpdateCalendarEvent).not.toHaveBeenCalled();
     });
   });
 });
