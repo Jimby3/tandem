@@ -6,7 +6,7 @@ import session from 'express-session';
 
 import { config } from './config/env.js';
 import { initSocketIO } from './config/socketio.js';
-import { autoCompleteSchedules } from './services/scheduleService.js';
+import { autoCompleteSchedules, expireOldProposals } from './services/scheduleService.js';
 import authRouter from './routes/auth.js';
 import activitiesRouter from './routes/activities.js';
 import scoresRouter from './routes/scores.js';
@@ -90,13 +90,27 @@ server.listen(PORT, () => {
 
 setInterval(async () => {
   try {
-    const count = await autoCompleteSchedules();
+    const { count } = await autoCompleteSchedules();
     if (count > 0) {
       console.log(`[cron] Auto-completed ${count} schedules`);
       io.emit('schedulesAutoCompleted', { count });
     }
   } catch (err) {
     console.error('[cron] Auto-complete error:', err.message);
+  }
+}, 60000);
+
+// ── Expire pending proposals cron (runs every 60 seconds) ─────────────────────
+
+setInterval(async () => {
+  try {
+    const count = await expireOldProposals();
+    if (count > 0) {
+      console.log(`[cron] Expired ${count} pending proposals`);
+      io.emit('proposalsExpired', { count });
+    }
+  } catch (err) {
+    console.error('[cron] Proposal expiration error:', err.message);
   }
 }, 60000);
 

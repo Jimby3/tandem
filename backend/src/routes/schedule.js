@@ -5,8 +5,10 @@ import {
   confirm,
   decline,
   cancel,
+  done,
   upcoming,
   pending,
+  sentPending,
   next_,
 } from '../controllers/scheduleController.js';
 
@@ -27,11 +29,17 @@ router.patch('/:scheduleId/decline', decline);
 // PATCH  /schedule/:scheduleId/cancel    — cancel a schedule
 router.patch('/:scheduleId/cancel', cancel);
 
+// PATCH  /schedule/:scheduleId/done      — mark a confirmed schedule done
+router.patch('/:scheduleId/done', done);
+
 // GET    /schedule/upcoming              — all pending + confirmed schedules
 router.get('/upcoming', upcoming);
 
 // GET    /schedule/pending               — proposals awaiting current user's confirmation
 router.get('/pending', pending);
+
+// GET    /schedule/sent-pending          — proposals current user has sent and are still pending
+router.get('/sent-pending', sentPending);
 
 // GET    /schedule/next                  — next confirmed upcoming (countdown widget)
 router.get('/next', next_);

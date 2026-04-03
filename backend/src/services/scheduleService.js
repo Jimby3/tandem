@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { config } from '../config/env.js';
 import {
   createCalendarEvent,
   deleteCalendarEvent,
@@ -26,12 +27,87 @@ async function fetchTagsForActivity(db, activityId) {
   return result.rows.map((r) => r.name);
 }
 
+function getCompletionError(message, statusCode) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
+async function completeScheduleTransition(client, schedule) {
+  const scheduleResult = await client.query(
+    `UPDATE scheduled_activities
+     SET status = 'Done', updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1 AND status = 'Confirmed'
+     RETURNING *`,
+    [schedule.id]
+  );
+
+  if (scheduleResult.rows.length === 0) {
+    const current = await client.query(
+      `SELECT sa.*, a.status AS activity_status
+       FROM scheduled_activities sa
+       JOIN activities a ON a.id = sa.activity_id
+       WHERE sa.id = $1`,
+      [schedule.id]
+    );
+    if (current.rows.length === 0) {
+      throw getCompletionError('Scheduled activity not found', 404);
+    }
+    if (current.rows[0].status === 'Done') {
+      return {
+        completed: false,
+        schedule: current.rows[0],
+        activity: { id: current.rows[0].activity_id, status: current.rows[0].activity_status },
+      };
+    }
+    throw getCompletionError('Schedule must be Confirmed before marking done', 409);
+  }
+
+  const updatedSchedule = scheduleResult.rows[0];
+  const activityResult = await client.query(
+    `UPDATE activities
+     SET status = 'Done', updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1
+     RETURNING id, status`,
+    [updatedSchedule.activity_id]
+  );
+
+  const completionResult = await client.query(
+    `INSERT INTO completion_log (activity_id, completed_at)
+     VALUES ($1, NOW())
+     RETURNING id, activity_id, completed_at`,
+    [updatedSchedule.activity_id]
+  );
+
+  try {
+    if (schedule.proposer_calendar_event_id && schedule.proposed_by_user_id) {
+      await updateCalendarEvent(schedule.proposed_by_user_id, schedule.proposer_calendar_event_id, {
+        summary: `${schedule.title} - Done`,
+      });
+    }
+    if (schedule.partner_calendar_event_id && schedule.confirmed_by_user_id) {
+      await updateCalendarEvent(schedule.confirmed_by_user_id, schedule.partner_calendar_event_id, {
+        summary: `${schedule.title} - Done`,
+      });
+    }
+  } catch (calErr) {
+    console.error('[completeScheduleTransition] Calendar update failed:', calErr.message);
+  }
+
+  return {
+    completed: true,
+    schedule: updatedSchedule,
+    activity: activityResult.rows[0],
+    completionLog: completionResult.rows[0],
+  };
+}
+
 // ── Service functions ─────────────────────────────────────────────────────────
 
 /**
  * Propose a new schedule for an activity.
  * Calculates end_time from duration_minutes if available.
- * Sets activity status to 'Scheduled'.
+ * Keeps activity in schedulable state until confirmation.
  * Checks for calendar conflicts and returns them in response.
  * @param {number} activityId
  * @param {string|Date} proposedTime
@@ -57,17 +133,14 @@ export async function proposeSchedule(activityId, proposedTime, userId) {
     const { duration_minutes } = actResult.rows[0];
 
     // Calculate end_time if duration is available.
-    let endTime = null;
-    if (duration_minutes != null) {
-      endTime = new Date(new Date(proposedTime).getTime() + duration_minutes * 60 * 1000);
-    }
+    const durationMs =
+      duration_minutes != null ? duration_minutes * 60 * 1000 : 60 * 60 * 1000;
+    const endTime = new Date(new Date(proposedTime).getTime() + durationMs);
 
     // Check for calendar conflicts (non-blocking, soft warning)
     let conflicts = [];
     try {
-      if (endTime) {
-        conflicts = await checkConflicts(userId, proposedTime, endTime);
-      }
+      conflicts = await checkConflicts(userId, proposedTime, endTime);
     } catch (error) {
       // Gracefully handle calendar check failure (e.g., no calendar connected)
       console.warn('[proposeSchedule] Calendar conflict check failed:', error.message);
@@ -83,14 +156,6 @@ export async function proposeSchedule(activityId, proposedTime, userId) {
     );
 
     const schedule = insertResult.rows[0];
-
-    // Update the activity status to 'Scheduled'.
-    await client.query(
-      `UPDATE activities
-       SET status = 'Scheduled', updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`,
-      [activityId]
-    );
 
     await client.query('COMMIT');
     return { schedule, conflicts };
@@ -137,6 +202,15 @@ export async function confirmSchedule(scheduleId, userId) {
       throw err;
     }
 
+    if (schedule.status !== 'Pending') {
+      await client.query('COMMIT');
+      return schedule;
+    }
+
+    // Idempotency guard: if event IDs already exist, skip duplicate create calls.
+    const hasSyncedEventIds =
+      Boolean(schedule.proposer_calendar_event_id) || Boolean(schedule.partner_calendar_event_id);
+
     // Update schedule status
     const result = await client.query(
       `UPDATE scheduled_activities
@@ -151,38 +225,48 @@ export async function confirmSchedule(scheduleId, userId) {
 
     const updatedSchedule = result.rows[0];
 
+    // Only mark activity as Scheduled after partner confirmation.
+    await client.query(
+      `UPDATE activities
+       SET status = 'Scheduled', updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [schedule.activity_id]
+    );
+
     // Create calendar events for both users
-    try {
-      // Create event for proposer
-      const proposerEvent = await createCalendarEvent(schedule.proposed_by_user_id, {
-        title: schedule.title,
-        description: schedule.description,
-        startTime: schedule.proposed_time,
-        endTime: schedule.end_time,
-        address: schedule.address,
-      });
+    if (!hasSyncedEventIds) {
+      try {
+        // Create event for proposer
+        const proposerEvent = await createCalendarEvent(schedule.proposed_by_user_id, {
+          title: schedule.title,
+          description: schedule.description,
+          startTime: schedule.proposed_time,
+          endTime: schedule.end_time,
+          address: schedule.address,
+        });
 
-      // Create event for partner (confirming user)
-      const partnerEvent = await createCalendarEvent(userId, {
-        title: schedule.title,
-        description: schedule.description,
-        startTime: schedule.proposed_time,
-        endTime: schedule.end_time,
-        address: schedule.address,
-      });
+        // Create event for partner (confirming user)
+        const partnerEvent = await createCalendarEvent(userId, {
+          title: schedule.title,
+          description: schedule.description,
+          startTime: schedule.proposed_time,
+          endTime: schedule.end_time,
+          address: schedule.address,
+        });
 
-      // Store event IDs
-      await client.query(
-        `UPDATE scheduled_activities
-         SET proposer_calendar_event_id = $1,
-             partner_calendar_event_id = $2
-         WHERE id = $3`,
-        [proposerEvent.id, partnerEvent.id, scheduleId]
-      );
-    } catch (calErr) {
-      // Calendar sync failed, but don't block the confirmation
-      console.error('[confirmSchedule] Calendar sync failed:', calErr.message);
-      // Continue without throwing - schedule is still confirmed
+        // Store event IDs
+        await client.query(
+          `UPDATE scheduled_activities
+           SET proposer_calendar_event_id = $1,
+               partner_calendar_event_id = $2
+           WHERE id = $3`,
+          [proposerEvent.id, partnerEvent.id, scheduleId]
+        );
+      } catch (calErr) {
+        // Calendar sync failed, but don't block the confirmation
+        console.error('[confirmSchedule] Calendar sync failed:', calErr.message);
+        // Continue without throwing - schedule is still confirmed
+      }
     }
 
     await client.query('COMMIT');
@@ -283,17 +367,25 @@ export async function cancelSchedule(scheduleId, userId) {
     const schedule = existing.rows[0];
 
     // Delete calendar events if they exist
-    try {
-      if (schedule.proposer_calendar_event_id && schedule.proposed_by_user_id) {
+    if (schedule.proposer_calendar_event_id && schedule.proposed_by_user_id) {
+      try {
         await deleteCalendarEvent(schedule.proposed_by_user_id, schedule.proposer_calendar_event_id);
+      } catch (calErr) {
+        const notFound = calErr?.code === 404 || /not found/i.test(calErr?.message || '');
+        if (!notFound) {
+          console.error('[cancelSchedule] Calendar deletion failed:', calErr.message);
+        }
       }
-      if (schedule.partner_calendar_event_id && schedule.confirmed_by_user_id) {
+    }
+    if (schedule.partner_calendar_event_id && schedule.confirmed_by_user_id) {
+      try {
         await deleteCalendarEvent(schedule.confirmed_by_user_id, schedule.partner_calendar_event_id);
+      } catch (calErr) {
+        const notFound = calErr?.code === 404 || /not found/i.test(calErr?.message || '');
+        if (!notFound) {
+          console.error('[cancelSchedule] Calendar deletion failed:', calErr.message);
+        }
       }
-    } catch (calErr) {
-      // Calendar deletion failed, but don't block the cancellation
-      console.error('[cancelSchedule] Calendar deletion failed:', calErr.message);
-      // Continue without throwing
     }
 
     // Mark the schedule as Cancelled.
@@ -371,7 +463,8 @@ export async function getPendingConfirmations(userId) {
   const result = await pool.query(
     `SELECT
        sa.*,
-       a.title,
+       sa.proposed_time AS scheduled_for,
+       a.title AS activity_title,
        a.description,
        a.effort_level,
        a.location_type,
@@ -382,16 +475,39 @@ export async function getPendingConfirmations(userId) {
        a.is_repeatable,
        a.links,
        a.created_by_user_id,
+       u.username AS proposed_by_username,
        (
          SELECT COALESCE(json_agg(t.name ORDER BY t.name), '[]'::json)
          FROM activity_tags at_sub
          JOIN tags t ON t.id = at_sub.tag_id
          WHERE at_sub.activity_id = a.id
-       ) AS tags
+        ) AS tags
+      FROM scheduled_activities sa
+      JOIN activities a ON a.id = sa.activity_id
+      JOIN users u ON u.id = sa.proposed_by_user_id
+      WHERE sa.status = 'Pending'
+        AND sa.proposed_by_user_id != $1
+      ORDER BY sa.proposed_time ASC`,
+    [userId]
+  );
+  return result.rows;
+}
+
+/**
+ * Return pending schedules proposed by the current user.
+ * @param {number} userId
+ * @returns {Promise<object[]>}
+ */
+export async function getSentPendingProposals(userId) {
+  const result = await pool.query(
+    `SELECT
+       sa.*,
+       sa.proposed_time AS scheduled_for,
+       a.title AS activity_title
      FROM scheduled_activities sa
      JOIN activities a ON a.id = sa.activity_id
      WHERE sa.status = 'Pending'
-       AND sa.proposed_by_user_id != $1
+       AND sa.proposed_by_user_id = $1
      ORDER BY sa.proposed_time ASC`,
     [userId]
   );
@@ -401,9 +517,14 @@ export async function getPendingConfirmations(userId) {
 /**
  * Return the single next confirmed scheduled activity (for countdown widget).
  * proposed_time must be in the future and status must be 'Confirmed'.
+ * @param {number} [userId]
  * @returns {Promise<object|null>}
  */
-export async function getNextUpcoming() {
+export async function getNextUpcoming(userId) {
+  const scopedWhere =
+    typeof userId === 'number'
+      ? `AND (a.privacy = 'Shared' OR a.created_by_user_id = $1)`
+      : '';
   const result = await pool.query(
     `SELECT
        sa.*,
@@ -424,12 +545,14 @@ export async function getNextUpcoming() {
          JOIN tags t ON t.id = at_sub.tag_id
          WHERE at_sub.activity_id = a.id
        ) AS tags
-     FROM scheduled_activities sa
-     JOIN activities a ON a.id = sa.activity_id
-     WHERE sa.status = 'Confirmed'
-       AND sa.proposed_time > NOW()
-     ORDER BY sa.proposed_time ASC
-     LIMIT 1`
+      FROM scheduled_activities sa
+      JOIN activities a ON a.id = sa.activity_id
+      WHERE sa.status = 'Confirmed'
+        AND sa.proposed_time > NOW()
+        ${scopedWhere}
+      ORDER BY sa.proposed_time ASC
+      LIMIT 1`,
+    typeof userId === 'number' ? [userId] : []
   );
   return result.rows[0] ?? null;
 }
@@ -446,63 +569,138 @@ export async function autoCompleteSchedules() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-
-    // Grace period in minutes (activities complete 15 min after end time)
-    const GRACE_PERIOD_MINUTES = 15;
+    const graceMinutes = Number.isFinite(config.schedule?.graceMinutes)
+      ? config.schedule.graceMinutes
+      : 15;
+    const graceInterval = `${graceMinutes} minutes`;
 
     // Find all confirmed schedules where end_time + grace period has passed
     const dueResult = await client.query(
       `SELECT sa.id, sa.activity_id, sa.proposed_by_user_id, sa.confirmed_by_user_id,
-              sa.proposer_calendar_event_id, sa.partner_calendar_event_id, a.title
+               sa.proposer_calendar_event_id, sa.partner_calendar_event_id, a.title
+        FROM scheduled_activities sa
+        JOIN activities a ON a.id = sa.activity_id
+        WHERE sa.status = 'Confirmed'
+          AND COALESCE(sa.end_time, sa.proposed_time) + INTERVAL '${graceInterval}' <= NOW()
+        FOR UPDATE SKIP LOCKED`
+    );
+
+    const due = dueResult.rows;
+    const completed = [];
+
+    for (const row of due) {
+      const result = await completeScheduleTransition(client, row);
+      if (result.completed) {
+        completed.push({
+          scheduleId: result.schedule.id,
+          activityId: result.activity.id,
+          scheduleStatus: result.schedule.status,
+          activityStatus: result.activity.status,
+          completedAt: result.completionLog.completed_at,
+          source: 'auto',
+        });
+      }
+    }
+
+    await client.query('COMMIT');
+    return { count: completed.length, completed };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Manually mark a confirmed schedule as done.
+ * @param {number} scheduleId
+ * @param {number} userId
+ * @param {Date} [now]
+ * @returns {Promise<object>}
+ */
+export async function markScheduleDone(scheduleId, userId, now = new Date()) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const scheduleResult = await client.query(
+      `SELECT sa.id, sa.activity_id, sa.status, sa.proposed_time, sa.proposed_by_user_id,
+              sa.confirmed_by_user_id, sa.proposer_calendar_event_id, sa.partner_calendar_event_id,
+              a.title
        FROM scheduled_activities sa
        JOIN activities a ON a.id = sa.activity_id
-       WHERE sa.status = 'Confirmed'
-         AND COALESCE(sa.end_time, sa.proposed_time) + INTERVAL '${GRACE_PERIOD_MINUTES} minutes' <= NOW()`
+       WHERE sa.id = $1
+       FOR UPDATE`,
+      [scheduleId]
+    );
+
+    if (scheduleResult.rows.length === 0) {
+      throw getCompletionError('Scheduled activity not found', 404);
+    }
+
+    const schedule = scheduleResult.rows[0];
+    if (schedule.status !== 'Confirmed') {
+      if (schedule.status === 'Done') {
+        await client.query('COMMIT');
+        return {
+          schedule: scheduleResult.rows[0],
+          activity: { id: schedule.activity_id, status: 'Done' },
+          completionLog: null,
+          completed: false,
+        };
+      }
+      throw getCompletionError('Schedule must be Confirmed before marking done', 409);
+    }
+
+    if (new Date(now).getTime() < new Date(schedule.proposed_time).getTime()) {
+      throw getCompletionError('Cannot mark schedule done before scheduled start time', 400);
+    }
+
+    const result = await completeScheduleTransition(client, schedule, userId);
+    await client.query('COMMIT');
+    return { ...result, source: 'manual' };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Expire pending proposals where proposed time has passed.
+ * Restores linked activity status to ReadyForSchedule.
+ * @returns {Promise<number>} count of expired proposals
+ */
+export async function expireOldProposals() {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const dueResult = await client.query(
+      `SELECT id, activity_id
+       FROM scheduled_activities
+       WHERE status = 'Pending'
+         AND proposed_time <= NOW()`
     );
 
     const due = dueResult.rows;
 
     for (const row of due) {
-      // Mark schedule as Done.
       await client.query(
         `UPDATE scheduled_activities
-         SET status = 'Done', updated_at = CURRENT_TIMESTAMP
+         SET status = 'Cancelled', updated_at = CURRENT_TIMESTAMP
          WHERE id = $1`,
         [row.id]
       );
 
-      // Mark activity as Done.
       await client.query(
         `UPDATE activities
-         SET status = 'Done', updated_at = CURRENT_TIMESTAMP
+         SET status = 'ReadyForSchedule', updated_at = CURRENT_TIMESTAMP
          WHERE id = $1`,
         [row.activity_id]
       );
-
-      // Insert into completion_log.
-      await client.query(
-        `INSERT INTO completion_log (activity_id, completed_at)
-         VALUES ($1, NOW())`,
-        [row.activity_id]
-      );
-
-      // Update calendar events to show "Done"
-      try {
-        if (row.proposer_calendar_event_id && row.proposed_by_user_id) {
-          await updateCalendarEvent(row.proposed_by_user_id, row.proposer_calendar_event_id, {
-            summary: `Tandem: ${row.title} ✅`,
-          });
-        }
-        if (row.partner_calendar_event_id && row.confirmed_by_user_id) {
-          await updateCalendarEvent(row.confirmed_by_user_id, row.partner_calendar_event_id, {
-            summary: `Tandem: ${row.title} ✅`,
-          });
-        }
-      } catch (calErr) {
-        // Calendar update failed, but don't block completion
-        console.error('[autoCompleteSchedules] Calendar update failed:', calErr.message);
-        // Continue without throwing
-      }
     }
 
     await client.query('COMMIT');

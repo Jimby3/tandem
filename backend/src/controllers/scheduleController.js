@@ -4,8 +4,10 @@ import {
   confirmSchedule,
   declineSchedule,
   cancelSchedule,
+  markScheduleDone,
   getScheduledActivities,
   getPendingConfirmations,
+  getSentPendingProposals,
   getNextUpcoming,
 } from '../services/scheduleService.js';
 
@@ -85,6 +87,35 @@ export async function cancel(req, res, next) {
   }
 }
 
+// ── PATCH /:scheduleId/done ───────────────────────────────────────────────────
+
+export async function done(req, res, next) {
+  try {
+    const scheduleId = parseInt(req.params.scheduleId, 10);
+    const result = await markScheduleDone(scheduleId, req.user.id);
+
+    const io = req.app.get('io');
+    broadcastToAll(io, 'scheduleDone', {
+      scheduleId: result.schedule.id,
+      activityId: result.activity.id,
+      scheduleStatus: result.schedule.status,
+      activityStatus: result.activity.status,
+      source: 'manual',
+    });
+
+    return res.json({
+      schedule: result.schedule,
+      activity: result.activity,
+      completed: result.completed,
+    });
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
+    next(err);
+  }
+}
+
 // ── GET /upcoming ─────────────────────────────────────────────────────────────
 
 export async function upcoming(req, res, next) {
@@ -107,11 +138,22 @@ export async function pending(req, res, next) {
   }
 }
 
+// ── GET /sent-pending ──────────────────────────────────────────────────────────
+
+export async function sentPending(req, res, next) {
+  try {
+    const schedules = await getSentPendingProposals(req.user.id);
+    return res.json(schedules);
+  } catch (err) {
+    next(err);
+  }
+}
+
 // ── GET /next ─────────────────────────────────────────────────────────────────
 
 export async function next_(req, res, next) {
   try {
-    const schedule = await getNextUpcoming();
+    const schedule = await getNextUpcoming(req.user.id);
     if (!schedule) {
       return res.status(404).json({ error: 'No upcoming confirmed activities' });
     }

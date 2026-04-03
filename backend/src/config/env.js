@@ -19,5 +19,9 @@ export const config = {
     clientId: process.env.GOOGLE_CALENDAR_CLIENT_ID || '',
     clientSecret: process.env.GOOGLE_CALENDAR_CLIENT_SECRET || '',
     redirectUrl: process.env.GOOGLE_CALENDAR_REDIRECT_URL || 'http://localhost:5000/auth/google/callback',
+    tokenEncryptionKey: process.env.GOOGLE_TOKEN_ENCRYPTION_KEY || '',
+  },
+  schedule: {
+    graceMinutes: Number.parseInt(process.env.SCHEDULE_GRACE_MINUTES || '15', 10),
   },
 };
