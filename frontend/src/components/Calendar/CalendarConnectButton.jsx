@@ -13,8 +13,12 @@ export default function CalendarConnectButton({ onConnect, disabled = false }) {
       
       const { authUrl } = await connectCalendar();
       
+      // Auto-detect user's timezone and append to callback URL
+      const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const authUrlWithTimezone = `${authUrl}&timezone=${encodeURIComponent(userTimezone)}`;
+      
       // Redirect user to Google OAuth consent screen
-      window.location.href = authUrl;
+      window.location.href = authUrlWithTimezone;
       
       // Optionally call onConnect callback before redirect
       if (onConnect) {

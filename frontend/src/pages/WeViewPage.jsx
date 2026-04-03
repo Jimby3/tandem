@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { fetchActivities, deleteActivity } from '../store/slices/activitiesSlice';
+import { proposeSchedule } from '../store/slices/scheduleSlice';
 import { requestDeletion } from '../store/slices/deletionRequestsSlice';
 import { addNotification } from '../store/slices/notificationsSlice';
 import FilterBar from '../components/WeView/FilterBar';
@@ -8,6 +9,8 @@ import ActivityList from '../components/WeView/ActivityList';
 import ActivityForm from '../components/WeView/ActivityForm';
 import ActivityDetail from '../components/WeView/ActivityDetail';
 import CountdownWidget from '../components/Scheduling/CountdownWidget';
+import ScheduleProposal from '../components/Scheduling/ScheduleProposal';
+import Modal from '../components/Common/Modal';
 
 export default function WeViewPage() {
   const dispatch = useDispatch();
@@ -15,6 +18,7 @@ export default function WeViewPage() {
   const [showActivityForm, setShowActivityForm] = useState(false);
   const [selectedActivity, setSelectedActivity] = useState(null);
   const [editActivity, setEditActivity] = useState(null);
+  const [scheduleActivity, setScheduleActivity] = useState(null);
 
   useEffect(() => {
     dispatch(fetchActivities());
@@ -37,6 +41,35 @@ export default function WeViewPage() {
       setSelectedActivity(null);
     } catch {
       dispatch(addNotification({ type: 'error', message: 'Failed to send deletion request' }));
+    }
+  };
+
+  const handleSchedule = (activity) => {
+    setScheduleActivity(activity);
+    setSelectedActivity(null);
+  };
+
+  const handleScheduleSubmit = async ({ scheduledAt }) => {
+    if (!scheduleActivity) return;
+    try {
+      const result = await dispatch(proposeSchedule({ 
+        activityId: scheduleActivity.id, 
+        proposed_time: scheduledAt 
+      })).unwrap();
+      
+      // Check if there are conflicts in the response
+      if (result.conflicts && result.conflicts.length > 0) {
+        dispatch(addNotification({ 
+          type: 'warning', 
+          message: `Schedule proposed (${result.conflicts.length} calendar conflict${result.conflicts.length > 1 ? 's' : ''})` 
+        }));
+      } else {
+        dispatch(addNotification({ type: 'success', message: 'Schedule proposed!' }));
+      }
+      
+      setScheduleActivity(null);
+    } catch {
+      dispatch(addNotification({ type: 'error', message: 'Failed to propose schedule' }));
     }
   };
 
@@ -83,6 +116,7 @@ export default function WeViewPage() {
         }}
         onDelete={handleDelete}
         onRequestDeletion={handleRequestDeletion}
+        onSchedule={handleSchedule}
       />
 
       {/* Activity edit form modal */}
@@ -92,6 +126,19 @@ export default function WeViewPage() {
         onClose={() => setEditActivity(null)}
         activity={editActivity}
       />
+
+      {/* Schedule proposal modal */}
+      <Modal
+        open={!!scheduleActivity}
+        onClose={() => setScheduleActivity(null)}
+        title="Schedule Activity"
+      >
+        <ScheduleProposal
+          activity={scheduleActivity}
+          onSubmit={handleScheduleSubmit}
+          onClose={() => setScheduleActivity(null)}
+        />
+      </Modal>
     </div>
   );
 }

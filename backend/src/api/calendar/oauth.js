@@ -42,7 +42,7 @@ router.post('/connect', authenticateToken, async (req, res) => {
  */
 router.get('/callback', async (req, res) => {
   try {
-    const { code, state } = req.query;
+    const { code, state, timezone } = req.query;
     const userId = parseInt(state, 10);
 
     if (!code) {
@@ -65,7 +65,7 @@ router.get('/callback', async (req, res) => {
       `);
     }
 
-    const token = await handleOAuthCallback(code, userId);
+    const token = await handleOAuthCallback(code, userId, timezone);
 
     // Success - redirect back to frontend settings
     const frontendUrl = process.env.FRONTEND_URL || 'http://home-server.tail7ea870.ts.net:3001';
@@ -156,6 +156,34 @@ router.post('/disconnect', authenticateToken, async (req, res) => {
       message: 'Failed to disconnect calendar',
       error: error.message,
     });
+  }
+});
+
+/**
+ * GET /api/calendar/conflicts
+ * Check for conflicts in a given time range
+ * Query params: startTime, endTime (ISO format)
+ */
+router.get('/conflicts', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { startTime, endTime } = req.query;
+
+    if (!startTime || !endTime) {
+      return res.status(400).json({
+        success: false,
+        message: 'startTime and endTime are required',
+      });
+    }
+
+    const { checkConflicts } = await import('../../services/calendarService.js');
+    const conflicts = await checkConflicts(userId, startTime, endTime);
+
+    res.json(conflicts);
+  } catch (error) {
+    console.error('Calendar conflicts check error:', error);
+    // Return empty array instead of error to handle cases where calendar isn't connected
+    res.json([]);
   }
 });
 

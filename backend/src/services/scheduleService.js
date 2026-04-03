@@ -1,4 +1,10 @@
 import pool from '../config/database.js';
+import {
+  createCalendarEvent,
+  deleteCalendarEvent,
+  updateCalendarEvent,
+  checkConflicts,
+} from './calendarService.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -26,10 +32,11 @@ async function fetchTagsForActivity(db, activityId) {
  * Propose a new schedule for an activity.
  * Calculates end_time from duration_minutes if available.
  * Sets activity status to 'Scheduled'.
+ * Checks for calendar conflicts and returns them in response.
  * @param {number} activityId
  * @param {string|Date} proposedTime
  * @param {number} userId
- * @returns {Promise<object>} the inserted scheduled_activities row
+ * @returns {Promise<object>} { schedule, conflicts: [] }
  */
 export async function proposeSchedule(activityId, proposedTime, userId) {
   const client = await pool.connect();
@@ -55,6 +62,17 @@ export async function proposeSchedule(activityId, proposedTime, userId) {
       endTime = new Date(new Date(proposedTime).getTime() + duration_minutes * 60 * 1000);
     }
 
+    // Check for calendar conflicts (non-blocking, soft warning)
+    let conflicts = [];
+    try {
+      if (endTime) {
+        conflicts = await checkConflicts(userId, proposedTime, endTime);
+      }
+    } catch (error) {
+      // Gracefully handle calendar check failure (e.g., no calendar connected)
+      console.warn('[proposeSchedule] Calendar conflict check failed:', error.message);
+    }
+
     // Insert scheduled_activities record.
     const insertResult = await client.query(
       `INSERT INTO scheduled_activities
@@ -75,7 +93,7 @@ export async function proposeSchedule(activityId, proposedTime, userId) {
     );
 
     await client.query('COMMIT');
-    return schedule;
+    return { schedule, conflicts };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -87,48 +105,161 @@ export async function proposeSchedule(activityId, proposedTime, userId) {
 /**
  * Confirm a proposed schedule.
  * The confirming user must NOT be the one who proposed it.
+ * Creates calendar events in both users' Google Calendars.
  * @param {number} scheduleId
  * @param {number} userId
  * @returns {Promise<object>} the updated scheduled_activities row
  */
 export async function confirmSchedule(scheduleId, userId) {
-  const existing = await pool.query(
-    'SELECT * FROM scheduled_activities WHERE id = $1',
-    [scheduleId]
-  );
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
 
-  if (existing.rows.length === 0) {
-    const err = new Error('Scheduled activity not found');
-    err.statusCode = 404;
+    const existing = await client.query(
+      `SELECT sa.*, a.title, a.description, a.address
+       FROM scheduled_activities sa
+       JOIN activities a ON a.id = sa.activity_id
+       WHERE sa.id = $1`,
+      [scheduleId]
+    );
+
+    if (existing.rows.length === 0) {
+      const err = new Error('Scheduled activity not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const schedule = existing.rows[0];
+
+    if (schedule.proposed_by_user_id === userId) {
+      const err = new Error('You cannot confirm your own proposal');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    // Update schedule status
+    const result = await client.query(
+      `UPDATE scheduled_activities
+       SET status = 'Confirmed',
+           confirmed_by_user_id = $1,
+           confirmed_at = CURRENT_TIMESTAMP,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2
+       RETURNING *`,
+      [userId, scheduleId]
+    );
+
+    const updatedSchedule = result.rows[0];
+
+    // Create calendar events for both users
+    try {
+      // Create event for proposer
+      const proposerEvent = await createCalendarEvent(schedule.proposed_by_user_id, {
+        title: schedule.title,
+        description: schedule.description,
+        startTime: schedule.proposed_time,
+        endTime: schedule.end_time,
+        address: schedule.address,
+      });
+
+      // Create event for partner (confirming user)
+      const partnerEvent = await createCalendarEvent(userId, {
+        title: schedule.title,
+        description: schedule.description,
+        startTime: schedule.proposed_time,
+        endTime: schedule.end_time,
+        address: schedule.address,
+      });
+
+      // Store event IDs
+      await client.query(
+        `UPDATE scheduled_activities
+         SET proposer_calendar_event_id = $1,
+             partner_calendar_event_id = $2
+         WHERE id = $3`,
+        [proposerEvent.id, partnerEvent.id, scheduleId]
+      );
+    } catch (calErr) {
+      // Calendar sync failed, but don't block the confirmation
+      console.error('[confirmSchedule] Calendar sync failed:', calErr.message);
+      // Continue without throwing - schedule is still confirmed
+    }
+
+    await client.query('COMMIT');
+    return updatedSchedule;
+  } catch (err) {
+    await client.query('ROLLBACK');
     throw err;
+  } finally {
+    client.release();
   }
+}
 
-  const schedule = existing.rows[0];
+/**
+ * Decline a proposed schedule.
+ * The declining user must NOT be the one who proposed it.
+ * Sets the schedule status to 'Cancelled' and restores the activity to 'ReadyForSchedule'.
+ * @param {number} scheduleId
+ * @param {number} userId
+ * @returns {Promise<object>} the updated scheduled_activities row
+ */
+export async function declineSchedule(scheduleId, userId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
 
-  if (schedule.proposed_by_user_id === userId) {
-    const err = new Error('You cannot confirm your own proposal');
-    err.statusCode = 403;
+    const existing = await client.query(
+      'SELECT * FROM scheduled_activities WHERE id = $1',
+      [scheduleId]
+    );
+
+    if (existing.rows.length === 0) {
+      const err = new Error('Scheduled activity not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const schedule = existing.rows[0];
+
+    if (schedule.proposed_by_user_id === userId) {
+      const err = new Error('You cannot decline your own proposal');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    // Update the schedule to Cancelled status.
+    const result = await client.query(
+      `UPDATE scheduled_activities
+       SET status = 'Cancelled',
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1
+       RETURNING *`,
+      [scheduleId]
+    );
+
+    // Restore the activity to ReadyForSchedule status.
+    await client.query(
+      `UPDATE activities
+       SET status = 'ReadyForSchedule', updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [schedule.activity_id]
+    );
+
+    await client.query('COMMIT');
+    return result.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
     throw err;
+  } finally {
+    client.release();
   }
-
-  const result = await pool.query(
-    `UPDATE scheduled_activities
-     SET status = 'Confirmed',
-         confirmed_by_user_id = $1,
-         confirmed_at = CURRENT_TIMESTAMP,
-         updated_at = CURRENT_TIMESTAMP
-     WHERE id = $2
-     RETURNING *`,
-    [userId, scheduleId]
-  );
-
-  return result.rows[0];
 }
 
 /**
  * Cancel a scheduled activity.
  * Sets the schedule status to 'Cancelled' and restores the parent activity
  * to 'ReadyForSchedule'.
+ * Deletes calendar events from both users' Google Calendars.
  * @param {number} scheduleId
  * @param {number} userId
  * @returns {Promise<object>} the updated scheduled_activities row
@@ -150,6 +281,20 @@ export async function cancelSchedule(scheduleId, userId) {
     }
 
     const schedule = existing.rows[0];
+
+    // Delete calendar events if they exist
+    try {
+      if (schedule.proposer_calendar_event_id && schedule.proposed_by_user_id) {
+        await deleteCalendarEvent(schedule.proposed_by_user_id, schedule.proposer_calendar_event_id);
+      }
+      if (schedule.partner_calendar_event_id && schedule.confirmed_by_user_id) {
+        await deleteCalendarEvent(schedule.confirmed_by_user_id, schedule.partner_calendar_event_id);
+      }
+    } catch (calErr) {
+      // Calendar deletion failed, but don't block the cancellation
+      console.error('[cancelSchedule] Calendar deletion failed:', calErr.message);
+      // Continue without throwing
+    }
 
     // Mark the schedule as Cancelled.
     const result = await client.query(
@@ -302,12 +447,17 @@ export async function autoCompleteSchedules() {
   try {
     await client.query('BEGIN');
 
-    // Find all confirmed schedules where end_time (or proposed_time if no end_time) has passed.
+    // Grace period in minutes (activities complete 15 min after end time)
+    const GRACE_PERIOD_MINUTES = 15;
+
+    // Find all confirmed schedules where end_time + grace period has passed
     const dueResult = await client.query(
-      `SELECT id, activity_id
-       FROM scheduled_activities
-       WHERE status = 'Confirmed'
-         AND COALESCE(end_time, proposed_time) <= NOW()`
+      `SELECT sa.id, sa.activity_id, sa.proposed_by_user_id, sa.confirmed_by_user_id,
+              sa.proposer_calendar_event_id, sa.partner_calendar_event_id, a.title
+       FROM scheduled_activities sa
+       JOIN activities a ON a.id = sa.activity_id
+       WHERE sa.status = 'Confirmed'
+         AND COALESCE(sa.end_time, sa.proposed_time) + INTERVAL '${GRACE_PERIOD_MINUTES} minutes' <= NOW()`
     );
 
     const due = dueResult.rows;
@@ -335,6 +485,24 @@ export async function autoCompleteSchedules() {
          VALUES ($1, NOW())`,
         [row.activity_id]
       );
+
+      // Update calendar events to show "Done"
+      try {
+        if (row.proposer_calendar_event_id && row.proposed_by_user_id) {
+          await updateCalendarEvent(row.proposed_by_user_id, row.proposer_calendar_event_id, {
+            summary: `Tandem: ${row.title} ✅`,
+          });
+        }
+        if (row.partner_calendar_event_id && row.confirmed_by_user_id) {
+          await updateCalendarEvent(row.confirmed_by_user_id, row.partner_calendar_event_id, {
+            summary: `Tandem: ${row.title} ✅`,
+          });
+        }
+      } catch (calErr) {
+        // Calendar update failed, but don't block completion
+        console.error('[autoCompleteSchedules] Calendar update failed:', calErr.message);
+        // Continue without throwing
+      }
     }
 
     await client.query('COMMIT');

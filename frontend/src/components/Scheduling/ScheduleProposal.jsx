@@ -1,14 +1,47 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import api from '../../services/api';
 
 export default function ScheduleProposal({ activity, onSubmit, onClose }) {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
+  const [conflicts, setConflicts] = useState([]);
+  const [checkingConflicts, setCheckingConflicts] = useState(false);
+
+  // Check for conflicts when date/time changes
+  useEffect(() => {
+    const checkConflicts = async () => {
+      if (!date || !time || !activity?.duration_minutes) return;
+      
+      setCheckingConflicts(true);
+      try {
+        const startTime = new Date(`${date}T${time}`);
+        const endTime = new Date(startTime.getTime() + activity.duration_minutes * 60 * 1000);
+        
+        const res = await api.get('/calendar/conflicts', {
+          params: {
+            startTime: startTime.toISOString(),
+            endTime: endTime.toISOString(),
+          },
+        });
+        
+        setConflicts(res.data || []);
+      } catch (error) {
+        // Silently fail if calendar not connected or other error
+        setConflicts([]);
+      } finally {
+        setCheckingConflicts(false);
+      }
+    };
+
+    const debounce = setTimeout(checkConflicts, 500);
+    return () => clearTimeout(debounce);
+  }, [date, time, activity?.duration_minutes]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!date || !time) return;
     const scheduledAt = new Date(`${date}T${time}`).toISOString();
-    onSubmit({ scheduledAt });
+    onSubmit({ scheduledAt, conflicts });
   };
 
   return (
@@ -39,6 +72,28 @@ export default function ScheduleProposal({ activity, onSubmit, onClose }) {
           className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2.5 text-sm text-gray-100 focus:border-indigo-500 focus:outline-none"
         />
       </div>
+
+      {checkingConflicts && (
+        <div className="text-center text-sm text-gray-400">
+          Checking calendar...
+        </div>
+      )}
+
+      {!checkingConflicts && conflicts.length > 0 && (
+        <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3">
+          <div className="flex items-start gap-2">
+            <svg className="mt-0.5 h-5 w-5 flex-shrink-0 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+            </svg>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-yellow-200">Calendar Conflicts</p>
+              <p className="mt-1 text-xs text-yellow-300">
+                You have {conflicts.length} event{conflicts.length > 1 ? 's' : ''} at this time. You can still propose this schedule.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="flex gap-3">
         <button

@@ -2,6 +2,7 @@ import { broadcastToAll } from '../config/socketio.js';
 import {
   proposeSchedule,
   confirmSchedule,
+  declineSchedule,
   cancelSchedule,
   getScheduledActivities,
   getPendingConfirmations,
@@ -13,12 +14,12 @@ import {
 export async function propose(req, res, next) {
   try {
     const { activityId, proposed_time } = req.body;
-    const schedule = await proposeSchedule(activityId, proposed_time, req.user.id);
+    const { schedule, conflicts } = await proposeSchedule(activityId, proposed_time, req.user.id);
 
     const io = req.app.get('io');
     broadcastToAll(io, 'scheduleProposed', schedule);
 
-    return res.status(201).json(schedule);
+    return res.status(201).json({ schedule, conflicts });
   } catch (err) {
     if (err.statusCode) {
       return res.status(err.statusCode).json({ error: err.message });
@@ -36,6 +37,25 @@ export async function confirm(req, res, next) {
 
     const io = req.app.get('io');
     broadcastToAll(io, 'scheduleConfirmed', schedule);
+
+    return res.json(schedule);
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
+    next(err);
+  }
+}
+
+// ── PATCH /:scheduleId/decline ────────────────────────────────────────────────
+
+export async function decline(req, res, next) {
+  try {
+    const scheduleId = parseInt(req.params.scheduleId, 10);
+    const schedule = await declineSchedule(scheduleId, req.user.id);
+
+    const io = req.app.get('io');
+    broadcastToAll(io, 'scheduleDeclined', schedule);
 
     return res.json(schedule);
   } catch (err) {

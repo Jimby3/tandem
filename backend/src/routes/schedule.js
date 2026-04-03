@@ -3,6 +3,7 @@ import { authenticateToken } from '../middleware/auth.js';
 import {
   propose,
   confirm,
+  decline,
   cancel,
   upcoming,
   pending,
@@ -19,6 +20,9 @@ router.post('/', propose);
 
 // PATCH  /schedule/:scheduleId/confirm   — confirm a proposal
 router.patch('/:scheduleId/confirm', confirm);
+
+// PATCH  /schedule/:scheduleId/decline   — decline a proposal
+router.patch('/:scheduleId/decline', decline);
 
 // PATCH  /schedule/:scheduleId/cancel    — cancel a schedule
 router.patch('/:scheduleId/cancel', cancel);

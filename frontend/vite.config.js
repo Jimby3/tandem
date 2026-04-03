@@ -4,8 +4,13 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   server: {
+    host: '0.0.0.0', // Allow external connections (Tailscale)
     port: 3000,
-    allowedHosts: true,
+    allowedHosts: [
+      'home-server.tail7ea870.ts.net',
+      'localhost',
+      '.ts.net', // Allow all Tailscale hostnames
+    ],
     proxy: {
       '/api': {
         target: 'http://localhost:5000',

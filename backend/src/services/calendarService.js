@@ -2,6 +2,7 @@
 import { google } from 'googleapis';
 import { config } from '../config/env.js';
 import CalendarToken from '../models/CalendarToken.js';
+import db from '../config/database.js';
 
 /**
  * Create an OAuth2 client for Google Calendar API.
@@ -37,7 +38,7 @@ export function getAuthUrl(userId) {
  * @param {number} userId - User ID to associate tokens with
  * @returns {Promise<object>} CalendarToken record
  */
-export async function handleOAuthCallback(code, userId) {
+export async function handleOAuthCallback(code, userId, timezone = null) {
   const oauth2Client = getOAuth2Client();
   const { tokens } = await oauth2Client.getToken(code);
 
@@ -52,6 +53,14 @@ export async function handleOAuthCallback(code, userId) {
     refreshToken: tokens.refresh_token,
     expiry: expiryDate,
   });
+
+  // Store user's timezone if provided and not already set
+  if (timezone) {
+    await db.query(
+      'UPDATE users SET timezone = $1 WHERE id = $2 AND timezone IS NULL',
+      [timezone, userId]
+    );
+  }
 
   return calendarToken;
 }
@@ -117,6 +126,16 @@ async function getValidTokens(userId) {
 }
 
 /**
+ * Get user's timezone from database, default to UTC if not set.
+ * @param {number} userId
+ * @returns {Promise<string>} IANA timezone string
+ */
+async function getUserTimezone(userId) {
+  const result = await db.query('SELECT timezone FROM users WHERE id = $1', [userId]);
+  return result.rows[0]?.timezone || 'UTC';
+}
+
+/**
  * Create a calendar event for a scheduled activity.
  * @param {number} userId
  * @param {{ title: string, description?: string, startTime: string|Date, endTime?: string|Date, address?: string }} eventData
@@ -128,19 +147,22 @@ export async function createCalendarEvent(userId, { title, description, startTim
   oauth2Client.setCredentials(tokens);
 
   const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+  
+  // Get user's timezone for calendar events
+  const userTimezone = await getUserTimezone(userId);
 
   const event = {
     summary: `Tandem: ${title}`,
     description: description || '',
     start: {
       dateTime: new Date(startTime).toISOString(),
-      timeZone: 'America/New_York',
+      timeZone: userTimezone,
     },
     end: {
       dateTime: endTime
         ? new Date(endTime).toISOString()
         : new Date(new Date(startTime).getTime() + 60 * 60 * 1000).toISOString(), // default 1h
-      timeZone: 'America/New_York',
+      timeZone: userTimezone,
     },
     location: address || undefined,
   };
