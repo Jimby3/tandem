@@ -65,10 +65,10 @@ Plans:
   3. Calendar event includes activity title, description, location, and correct time
   4. User receives soft warning if proposed time conflicts with existing calendar events
   5. When activity is marked "Done", calendar event is updated or deleted
-**Plans**: TBD
+**Plans**: 1 plans
 
 Plans:
-- TBD
+- [ ] 03-01-PLAN.md — Harden calendar sync lifecycle (confirm/cancel/done) and conflict warning contract with backend/frontend test coverage
 
 ### Phase 4: Auto-Completion & Lifecycle
 **Goal**: Activities automatically complete when scheduled time passes with grace period
