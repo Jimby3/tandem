@@ -22,12 +22,14 @@ function getOAuth2Client() {
  * @param {number} userId
  * @returns {string}
  */
-export function getAuthUrl(userId) {
+export function getAuthUrl(userId, csrfToken) {
   const oauth2Client = getOAuth2Client();
+  // Combine userId and CSRF token in state parameter
+  const state = JSON.stringify({ userId, csrf: csrfToken });
   return oauth2Client.generateAuthUrl({
     access_type: 'offline',
     scope: ['https://www.googleapis.com/auth/calendar'],
-    state: userId.toString(), // Pass userId in state for callback
+    state, // Pass userId and CSRF token in state for callback
     prompt: 'consent', // Force consent screen to ensure refresh_token
   });
 }

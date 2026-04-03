@@ -17,6 +17,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.19.2",
+    "express-session": "^1.19.0",
     "googleapis": "^171.4.0",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.3",
@@ -30,8 +31,13 @@
   "jest": {
     "transform": {},
     "testEnvironment": "node",
-    "testMatch": ["**/tests/**/*.test.js"],
-    "moduleFileExtensions": ["js", "mjs"]
+    "testMatch": [
+      "**/tests/**/*.test.js"
+    ],
+    "moduleFileExtensions": [
+      "js",
+      "mjs"
+    ]
   },
   "engines": {
     "node": ">=22"

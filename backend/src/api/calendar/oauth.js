@@ -17,7 +17,13 @@ const router = Router();
 router.post('/connect', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
-    const authUrl = getAuthUrl(userId);
+    
+    // Generate CSRF token and store in session
+    const csrfToken = require('crypto').randomBytes(32).toString('hex');
+    req.session.oauthCsrf = csrfToken;
+    req.session.oauthUserId = userId; // Store userId for validation
+    
+    const authUrl = getAuthUrl(userId, csrfToken);
     
     res.json({
       success: true,
@@ -37,13 +43,12 @@ router.post('/connect', authenticateToken, async (req, res) => {
 /**
  * GET /api/calendar/callback
  * Handles OAuth2 callback from Google
- * Query params: code, state (userId)
+ * Query params: code, state (contains userId + CSRF token), timezone
  * Note: This endpoint is public (no auth) because Google redirects here
  */
 router.get('/callback', async (req, res) => {
   try {
-    const { code, state, timezone } = req.query;
-    const userId = parseInt(state, 10);
+    const { code, state: stateParam, timezone } = req.query;
 
     if (!code) {
       return res.status(400).send(`
@@ -55,15 +60,61 @@ router.get('/callback', async (req, res) => {
       `);
     }
 
-    if (!userId) {
+    // Parse state parameter
+    let state;
+    try {
+      state = JSON.parse(stateParam);
+    } catch (e) {
       return res.status(400).send(`
         <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
           <h2>❌ Invalid State</h2>
-          <p>User ID missing from OAuth state</p>
+          <p>Malformed state parameter</p>
           <p><a href="/">Return to Tandem</a></p>
         </body></html>
       `);
     }
+
+    const { userId, csrf } = state;
+
+    if (!userId || !csrf) {
+      return res.status(400).send(`
+        <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
+          <h2>❌ Invalid State</h2>
+          <p>Missing userId or CSRF token in state</p>
+          <p><a href="/">Return to Tandem</a></p>
+        </body></html>
+      `);
+    }
+
+    // Validate CSRF token
+    const sessionCsrf = req.session.oauthCsrf;
+    const sessionUserId = req.session.oauthUserId;
+
+    if (!sessionCsrf || sessionCsrf !== csrf) {
+      console.error('CSRF validation failed:', { sessionCsrf, receivedCsrf: csrf });
+      return res.status(403).send(`
+        <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
+          <h2>❌ Security Validation Failed</h2>
+          <p>CSRF token mismatch. Please try connecting again.</p>
+          <p><a href="/">Return to Tandem</a></p>
+        </body></html>
+      `);
+    }
+
+    if (sessionUserId !== userId) {
+      console.error('User ID mismatch:', { sessionUserId, receivedUserId: userId });
+      return res.status(403).send(`
+        <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
+          <h2>❌ Security Validation Failed</h2>
+          <p>User ID mismatch. Please try connecting again.</p>
+          <p><a href="/">Return to Tandem</a></p>
+        </body></html>
+      `);
+    }
+
+    // Clear CSRF token from session (one-time use)
+    delete req.session.oauthCsrf;
+    delete req.session.oauthUserId;
 
     const token = await handleOAuthCallback(code, userId, timezone);
 

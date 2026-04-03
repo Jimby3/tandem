@@ -2,6 +2,7 @@ import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import bodyParser from 'body-parser';
+import session from 'express-session';
 
 import { config } from './config/env.js';
 import { initSocketIO } from './config/socketio.js';
@@ -27,6 +28,18 @@ const app = express();
 app.use(cors());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+
+// Session middleware for OAuth CSRF protection
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'tandem-session-secret-change-in-production',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: process.env.NODE_ENV === 'production',
+    httpOnly: true,
+    maxAge: 3600000 // 1 hour
+  }
+}));
 
 // ── HTTP server + Socket.io ──────────────────────────────────────────────────
 
