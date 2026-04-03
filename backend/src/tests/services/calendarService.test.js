@@ -1,101 +1,206 @@
 // backend/src/tests/services/calendarService.test.js
-// TODO: Add test framework setup (Jest/Mocha) to backend
-// This test suite requires:
-// - Test runner configuration (jest.config.js or similar)
-// - Mock setup for googleapis and database
-// - Test database or mocking layer
+import { jest } from '@jest/globals';
 
-/**
- * Test suite for calendarService.js
- * 
- * Coverage:
- * - getAuthUrl() returns valid OAuth2 URL with correct scopes and state
- * - handleOAuthCallback() exchanges code for tokens and stores in DB
- * - refreshAccessToken() refreshes expired tokens automatically
- * - disconnectCalendar() removes user tokens from database
- * - Token expiry calculation uses UTC correctly
- * - Error handling for invalid codes, network failures, DB errors
- */
+// Mock dependencies before importing service
+const mockOAuth2Client = {
+  generateAuthUrl: jest.fn(),
+  getToken: jest.fn(),
+  setCredentials: jest.fn(),
+  refreshAccessToken: jest.fn(),
+};
+
+const mockCalendar = {
+  events: {
+    insert: jest.fn(),
+  },
+};
+
+const mockGoogle = {
+  auth: {
+    OAuth2: jest.fn(() => mockOAuth2Client),
+  },
+  calendar: jest.fn(() => mockCalendar),
+};
+
+const mockDb = {
+  query: jest.fn(),
+};
+
+const mockCalendarToken = {
+  findOne: jest.fn(),
+  create: jest.fn(),
+  update: jest.fn(),
+  destroy: jest.fn(),
+  isExpired: jest.fn(),
+};
+
+jest.unstable_mockModule('googleapis', () => ({ google: mockGoogle }));
+jest.unstable_mockModule('../../config/database.js', () => ({ default: mockDb }));
+jest.unstable_mockModule('../../models/CalendarToken.js', () => ({ default: mockCalendarToken }));
+
+const { getAuthUrl, handleOAuthCallback, createCalendarEvent } = await import('../../services/calendarService.js');
 
 describe('calendarService', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   describe('getAuthUrl', () => {
-    test('should return OAuth URL with userId in state parameter', () => {
-      // TODO: Mock google.auth.OAuth2
-      // TODO: Assert URL contains correct scopes and redirect URI
-      // TODO: Assert state parameter equals userId
+    test('should return OAuth URL with userId and CSRF in state parameter', () => {
+      const userId = 123;
+      const csrfToken = 'test-csrf-token';
+      mockOAuth2Client.generateAuthUrl.mockReturnValue('https://accounts.google.com/o/oauth2/auth?state=...');
+
+      const url = getAuthUrl(userId, csrfToken);
+
+      expect(mockOAuth2Client.generateAuthUrl).toHaveBeenCalledWith({
+        access_type: 'offline',
+        scope: ['https://www.googleapis.com/auth/calendar'],
+        state: JSON.stringify({ userId, csrf: csrfToken }),
+        prompt: 'consent',
+      });
+      expect(url).toBe('https://accounts.google.com/o/oauth2/auth?state=...');
     });
 
     test('should include offline access and calendar scope', () => {
-      // TODO: Verify access_type=offline
-      // TODO: Verify scope includes calendar API
+      const userId = 456;
+      const csrfToken = 'another-csrf';
+      mockOAuth2Client.generateAuthUrl.mockReturnValue('https://mock-url.com');
+
+      getAuthUrl(userId, csrfToken);
+
+      const callArgs = mockOAuth2Client.generateAuthUrl.mock.calls[0][0];
+      expect(callArgs.access_type).toBe('offline');
+      expect(callArgs.scope).toContain('https://www.googleapis.com/auth/calendar');
+      expect(callArgs.prompt).toBe('consent');
     });
   });
 
   describe('handleOAuthCallback', () => {
-    test('should exchange authorization code for tokens', () => {
-      // TODO: Mock oauth2Client.getToken()
-      // TODO: Assert CalendarToken.create() called with correct params
+    test('should exchange authorization code for tokens and store in DB', async () => {
+      const code = 'auth-code-123';
+      const userId = 789;
+      const timezone = 'America/Los_Angeles';
+      const mockTokens = {
+        access_token: 'access-123',
+        refresh_token: 'refresh-456',
+        expiry_date: Date.now() + 3600000, // 1 hour from now
+      };
+
+      mockOAuth2Client.getToken.mockResolvedValue({ tokens: mockTokens });
+      mockCalendarToken.create.mockResolvedValue({ id: 1, userId });
+      mockDb.query.mockResolvedValue({ rows: [] });
+
+      const result = await handleOAuthCallback(code, userId, timezone);
+
+      expect(mockOAuth2Client.getToken).toHaveBeenCalledWith(code);
+      expect(mockCalendarToken.create).toHaveBeenCalledWith({
+        userId,
+        provider: 'google',
+        accessToken: mockTokens.access_token,
+        refreshToken: mockTokens.refresh_token,
+        expiry: expect.any(Date),
+      });
+      expect(mockDb.query).toHaveBeenCalledWith(
+        'UPDATE users SET timezone = $1 WHERE id = $2 AND timezone IS NULL',
+        [timezone, userId]
+      );
     });
 
-    test('should store tokens with UTC expiry timestamp', () => {
-      // TODO: Verify expiry is stored as TIMESTAMPTZ
-      // TODO: Assert expiry calculation is correct
+    test('should use expiry_date directly without adding to Date.now()', async () => {
+      const code = 'auth-code-456';
+      const userId = 999;
+      const expiryTimestamp = Date.now() + 7200000; // 2 hours from now
+      const mockTokens = {
+        access_token: 'access-xyz',
+        refresh_token: 'refresh-xyz',
+        expiry_date: expiryTimestamp,
+      };
+
+      mockOAuth2Client.getToken.mockResolvedValue({ tokens: mockTokens });
+      mockCalendarToken.create.mockResolvedValue({ id: 2, userId });
+      mockDb.query.mockResolvedValue({ rows: [] });
+
+      await handleOAuthCallback(code, userId);
+
+      const createCall = mockCalendarToken.create.mock.calls[0][0];
+      const expiryDate = createCall.expiry;
+      
+      // Expiry should be the timestamp directly, not Date.now() + timestamp
+      expect(expiryDate.getTime()).toBe(expiryTimestamp);
     });
 
-    test('should handle invalid authorization codes', () => {
-      // TODO: Mock getToken() rejection
-      // TODO: Assert error is thrown with appropriate message
+    test('should handle timezone storage only if provided', async () => {
+      const code = 'auth-code-789';
+      const userId = 111;
+      const mockTokens = {
+        access_token: 'access-abc',
+        refresh_token: 'refresh-abc',
+        expiry_date: Date.now() + 3600000,
+      };
+
+      mockOAuth2Client.getToken.mockResolvedValue({ tokens: mockTokens });
+      mockCalendarToken.create.mockResolvedValue({ id: 3, userId });
+
+      await handleOAuthCallback(code, userId, null);
+
+      expect(mockDb.query).not.toHaveBeenCalled();
     });
   });
 
-  describe('refreshAccessToken', () => {
-    test('should return token if not expired', () => {
-      // TODO: Mock CalendarToken.findOne() with valid token
-      // TODO: Assert no refresh call made
-      // TODO: Assert original token returned
+  describe('createCalendarEvent', () => {
+    test('should use user timezone from database', async () => {
+      const userId = 222;
+      const eventData = {
+        title: 'Test Event',
+        description: 'Test Description',
+        startTime: new Date('2026-04-15T14:00:00Z'),
+        endTime: new Date('2026-04-15T15:00:00Z'),
+        address: '123 Test St',
+      };
+
+      mockCalendarToken.findOne.mockResolvedValue({
+        access_token: 'valid-token',
+        refresh_token: 'refresh-token',
+        expiry: new Date(Date.now() + 7200000), // 2 hours from now
+      });
+      mockCalendarToken.isExpired.mockReturnValue(false); // Token not expired
+      mockDb.query.mockResolvedValue({ rows: [{ timezone: 'Asia/Tokyo' }] });
+      mockCalendar.events.insert.mockResolvedValue({ data: { id: 'event-123' } });
+
+      await createCalendarEvent(userId, eventData);
+
+      expect(mockDb.query).toHaveBeenCalledWith(
+        'SELECT timezone FROM users WHERE id = $1',
+        [userId]
+      );
+
+      const eventInsertCall = mockCalendar.events.insert.mock.calls[0][0];
+      expect(eventInsertCall.requestBody.start.timeZone).toBe('Asia/Tokyo');
+      expect(eventInsertCall.requestBody.end.timeZone).toBe('Asia/Tokyo');
     });
 
-    test('should refresh token if expiring within 5 minutes', () => {
-      // TODO: Mock token with expiry < 5 min
-      // TODO: Mock oauth2Client.refreshAccessToken()
-      // TODO: Assert CalendarToken.update() called
-    });
+    test('should default to UTC if no timezone set', async () => {
+      const userId = 333;
+      const eventData = {
+        title: 'Test Event 2',
+        startTime: new Date('2026-04-20T10:00:00Z'),
+      };
 
-    test('should handle refresh token errors', () => {
-      // TODO: Mock refresh failure (invalid refresh token)
-      // TODO: Assert error handling
-    });
-  });
+      mockCalendarToken.findOne.mockResolvedValue({
+        access_token: 'valid-token',
+        refresh_token: 'refresh-token',
+        expiry: new Date(Date.now() + 7200000),
+      });
+      mockCalendarToken.isExpired.mockReturnValue(false); // Token not expired
+      mockDb.query.mockResolvedValue({ rows: [{ timezone: null }] });
+      mockCalendar.events.insert.mockResolvedValue({ data: { id: 'event-456' } });
 
-  describe('disconnectCalendar', () => {
-    test('should delete user calendar token', () => {
-      // TODO: Mock CalendarToken.destroy()
-      // TODO: Assert returns true on success
-    });
+      await createCalendarEvent(userId, eventData);
 
-    test('should return false if no token exists', () => {
-      // TODO: Mock destroy() returning 0 rows
-      // TODO: Assert returns false
-    });
-  });
-
-  describe('getValidTokens', () => {
-    test('should auto-refresh expired tokens before returning', () => {
-      // TODO: Mock expired token
-      // TODO: Assert refreshAccessToken called
-      // TODO: Assert fresh tokens returned
+      const eventInsertCall = mockCalendar.events.insert.mock.calls[0][0];
+      expect(eventInsertCall.requestBody.start.timeZone).toBe('UTC');
+      expect(eventInsertCall.requestBody.end.timeZone).toBe('UTC');
     });
   });
 });
-
-/*
- * Required mocks:
- * - googleapis (google.auth.OAuth2, google.calendar)
- * - CalendarToken model (findOne, create, update, destroy, isExpired)
- * - Database pool
- * 
- * Test data fixtures:
- * - Valid OAuth code
- * - Valid/expired tokens
- * - Mock Google API responses
- */
