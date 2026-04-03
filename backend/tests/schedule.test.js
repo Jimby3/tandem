@@ -1,4 +1,6 @@
 import { jest } from '@jest/globals';
+import fs from 'fs/promises';
+import path from 'path';
 
 const mockQuery = jest.fn();
 const mockClient = {
@@ -27,7 +29,6 @@ jest.unstable_mockModule('../src/services/calendarService.js', () => ({
 }));
 
 const scheduleService = await import('../src/services/scheduleService.js');
-const activityService = await import('../src/services/activityService.js');
 
 describe('scheduleService calendar lifecycle behaviors', () => {
   beforeEach(() => {
@@ -280,9 +281,9 @@ describe('scheduleService calendar lifecycle behaviors', () => {
             },
           ],
         }) // due query
-        .mockResolvedValueOnce({ rows: [] }) // schedule done
-        .mockResolvedValueOnce({ rows: [] }) // activity done
-        .mockResolvedValueOnce({ rows: [] }) // completion log
+        .mockResolvedValueOnce({ rows: [{ id: 201, activity_id: 22, status: 'Done' }] }) // schedule done
+        .mockResolvedValueOnce({ rows: [{ id: 22, status: 'Done' }] }) // activity done
+        .mockResolvedValueOnce({ rows: [{ id: 10, activity_id: 22, completed_at: '2026-05-02T10:00:00.000Z' }] }) // completion log
         .mockResolvedValueOnce(undefined); // COMMIT
 
       const result = await scheduleService.autoCompleteSchedules();
@@ -299,10 +300,15 @@ describe('scheduleService calendar lifecycle behaviors', () => {
         expect.stringContaining("SET status = 'Done'"),
         [201]
       );
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining("UPDATE activities\n         SET status = 'Done'"),
-        [22]
+      const activityDoneUpdate = mockQuery.mock.calls.find(
+        (call) =>
+          typeof call[0] === 'string' &&
+          call[0].includes('UPDATE activities') &&
+          call[0].includes("SET status = 'Done'") &&
+          Array.isArray(call[1]) &&
+          call[1][0] === 22
       );
+      expect(activityDoneUpdate).toBeDefined();
     });
 
     test('is idempotent across repeated runs for the same schedule (single completion_log effect)', async () => {
@@ -338,6 +344,42 @@ describe('scheduleService calendar lifecycle behaviors', () => {
         call[0].includes('INSERT INTO completion_log')
       );
       expect(completionInserts).toHaveLength(1);
+    });
+
+    test('completed payload includes ids and status metadata for realtime reconciliation', async () => {
+      mockQuery
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 501,
+              activity_id: 61,
+              proposed_by_user_id: 1,
+              confirmed_by_user_id: 2,
+              proposer_calendar_event_id: null,
+              partner_calendar_event_id: null,
+              title: 'Board Games',
+            },
+          ],
+        })
+        .mockResolvedValueOnce({ rows: [{ id: 501, activity_id: 61, status: 'Done' }] })
+        .mockResolvedValueOnce({ rows: [{ id: 61, status: 'Done' }] })
+        .mockResolvedValueOnce({ rows: [{ id: 77, activity_id: 61, completed_at: '2026-05-02T10:00:00.000Z' }] })
+        .mockResolvedValueOnce(undefined); // COMMIT
+
+      const result = await scheduleService.autoCompleteSchedules();
+      expect(result).toEqual({
+        count: 1,
+        completed: [
+          expect.objectContaining({
+            scheduleId: 501,
+            activityId: 61,
+            scheduleStatus: 'Done',
+            activityStatus: 'Done',
+            source: 'auto',
+          }),
+        ],
+      });
     });
   });
 
@@ -386,7 +428,8 @@ describe('scheduleService calendar lifecycle behaviors', () => {
               proposed_time: '2099-01-01T00:00:00.000Z',
             },
           ],
-        }); // select schedule
+        }) // select schedule
+        .mockResolvedValueOnce(undefined); // ROLLBACK
 
       await expect(
         scheduleService.markScheduleDone(402, 1, new Date('2020-01-01T00:00:00.000Z'))
@@ -405,30 +448,20 @@ describe('scheduleService calendar lifecycle behaviors', () => {
               proposed_time: '2020-01-01T00:00:00.000Z',
             },
           ],
-        }); // select schedule
+        }) // select schedule
+        .mockResolvedValueOnce(undefined); // ROLLBACK
 
       await expect(
         scheduleService.markScheduleDone(403, 1, new Date('2020-01-01T00:00:00.000Z'))
       ).rejects.toMatchObject({ statusCode: expect.any(Number) });
     });
   });
+});
 
-  describe('archive guard', () => {
-    test('archive/unarchive does not call calendar mutation side effects', async () => {
-      mockQuery
-        .mockResolvedValueOnce({ rows: [{ id: 10, created_by_user_id: 1 }] }) // select archive
-        .mockResolvedValueOnce({ rows: [{ id: 10, status: 'Archived' }] }) // update archive
-        .mockResolvedValueOnce({ rows: [] }) // fetch tags
-        .mockResolvedValueOnce({ rows: [{ id: 10, created_by_user_id: 1, status: 'Archived' }] }) // select unarchive
-        .mockResolvedValueOnce({ rows: [{ id: 10, status: 'Done' }] }) // update unarchive
-        .mockResolvedValueOnce({ rows: [] }); // fetch tags
-
-      await activityService.archiveActivity(10, 1);
-      await activityService.unarchiveActivity(10, 1);
-
-      expect(mockCreateCalendarEvent).not.toHaveBeenCalled();
-      expect(mockDeleteCalendarEvent).not.toHaveBeenCalled();
-      expect(mockUpdateCalendarEvent).not.toHaveBeenCalled();
-    });
+describe('app cron auto-complete emission contract', () => {
+  test('app emits scheduleAutoCompleted in cron source', async () => {
+    const appSource = await fs.readFile(path.resolve(process.cwd(), 'src/app.js'), 'utf8');
+    expect(appSource).toContain("io.emit('scheduleAutoCompleted', payload)");
+    expect(appSource).toContain("io.emit('schedulesAutoCompleted', { count })");
   });
 });

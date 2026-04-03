@@ -90,9 +90,12 @@ server.listen(PORT, () => {
 
 setInterval(async () => {
   try {
-    const { count } = await autoCompleteSchedules();
+    const { count, completed } = await autoCompleteSchedules();
     if (count > 0) {
       console.log(`[cron] Auto-completed ${count} schedules`);
+      for (const payload of completed) {
+        io.emit('scheduleAutoCompleted', payload);
+      }
       io.emit('schedulesAutoCompleted', { count });
     }
   } catch (err) {
