@@ -41,8 +41,8 @@ export async function handleOAuthCallback(code, userId) {
   const oauth2Client = getOAuth2Client();
   const { tokens } = await oauth2Client.getToken(code);
 
-  // Calculate expiry timestamp in UTC
-  const expiryDate = new Date(Date.now() + (tokens.expiry_date || 3600 * 1000));
+  // Calculate expiry timestamp in UTC (tokens.expiry_date is already a timestamp)
+  const expiryDate = new Date(tokens.expiry_date || Date.now() + 3600 * 1000);
 
   // Store tokens in database
   const calendarToken = await CalendarToken.create({
@@ -81,8 +81,8 @@ export async function refreshAccessToken(userId) {
   // Request new access token
   const { credentials } = await oauth2Client.refreshAccessToken();
   
-  // Calculate new expiry in UTC
-  const expiryDate = new Date(Date.now() + (credentials.expiry_date || 3600 * 1000));
+  // Calculate new expiry in UTC (credentials.expiry_date is already a timestamp)
+  const expiryDate = new Date(credentials.expiry_date || Date.now() + 3600 * 1000);
 
   // Update database
   const updatedToken = await CalendarToken.update(userId, {
@@ -168,6 +168,41 @@ export async function deleteCalendarEvent(userId, eventId) {
     calendarId: 'primary',
     eventId,
   });
+}
+
+/**
+ * Update a calendar event (e.g., mark as done).
+ * @param {number} userId
+ * @param {string} eventId
+ * @param {object} updates - Fields to update (e.g., { summary: 'New Title' })
+ * @returns {Promise<object>} updated event
+ */
+export async function updateCalendarEvent(userId, eventId, updates) {
+  const tokens = await getValidTokens(userId);
+  const oauth2Client = getOAuth2Client();
+  oauth2Client.setCredentials(tokens);
+
+  const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+  
+  // First get the existing event
+  const existing = await calendar.events.get({
+    calendarId: 'primary',
+    eventId,
+  });
+
+  // Merge updates with existing event
+  const updatedEvent = {
+    ...existing.data,
+    ...updates,
+  };
+
+  const result = await calendar.events.update({
+    calendarId: 'primary',
+    eventId,
+    requestBody: updatedEvent,
+  });
+
+  return result.data;
 }
 
 /**
