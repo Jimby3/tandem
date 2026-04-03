@@ -11,6 +11,7 @@ import {
 } from '../store/slices/deletionRequestsSlice';
 import { addNotification } from '../store/slices/notificationsSlice';
 import ScoreForm from '../components/Scoring/ScoreForm';
+import ConfirmedSchedulesPanel from '../components/Scheduling/ConfirmedSchedulesPanel';
 import Modal from '../components/Common/Modal';
 
 export default function RequestsPage() {
@@ -208,6 +209,9 @@ export default function RequestsPage() {
             </div>
           )}
         </section>
+
+        {/* ── Confirmed Schedules ───────────────────────────────────────────── */}
+        <ConfirmedSchedulesPanel />
 
         {/* ── Deletion Requests ─────────────────────────────────────────────── */}
         <section>

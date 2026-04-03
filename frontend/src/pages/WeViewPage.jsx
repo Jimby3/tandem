@@ -9,6 +9,7 @@ import ActivityList from '../components/WeView/ActivityList';
 import ActivityForm from '../components/WeView/ActivityForm';
 import ActivityDetail from '../components/WeView/ActivityDetail';
 import CountdownWidget from '../components/Scheduling/CountdownWidget';
+import ConfirmedSchedulesPanel from '../components/Scheduling/ConfirmedSchedulesPanel';
 import ScheduleProposal from '../components/Scheduling/ScheduleProposal';
 import Modal from '../components/Common/Modal';
 
@@ -83,6 +84,9 @@ export default function WeViewPage() {
 
         {/* Countdown widget */}
         <CountdownWidget />
+
+        {/* Confirmed schedules management */}
+        <ConfirmedSchedulesPanel />
 
         {/* Filter bar */}
         <FilterBar />

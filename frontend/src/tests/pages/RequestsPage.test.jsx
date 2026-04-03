@@ -41,7 +41,15 @@ describe('RequestsPage confirmed schedules visibility', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
-    api.get.mockResolvedValue({ data: [] });
+    api.get.mockImplementation((url) => {
+      if (url === '/scores/ready') {
+        return Promise.resolve({ data: { activities: [] } });
+      }
+      if (url === '/scores/sent-pending') {
+        return Promise.resolve({ data: { activities: [] } });
+      }
+      return Promise.resolve({ data: [] });
+    });
   });
 
   test('includes confirmed schedules access path beyond pending proposals', async () => {
@@ -65,6 +73,7 @@ describe('RequestsPage confirmed schedules visibility', () => {
       scores: {
         readyToScore: [],
         sentPending: [],
+        byActivity: {},
         loading: false,
         error: null,
       },
