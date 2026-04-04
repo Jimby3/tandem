@@ -36,8 +36,8 @@ Requirements for completing the scheduling, calendar, and notification milestone
 - [ ] **NOTIF-02**: Partner receives immediate push notification for schedule cancellations
 - [ ] **NOTIF-03**: Batched notifications for scoring requests (once daily)
 - [ ] **NOTIF-04**: Batched notifications for new ideas (once daily)
-- [ ] **NOTIF-05**: PWA push notifications work when app is installed
-- [ ] **NOTIF-06**: In-app "Requests" tab shows all pending notifications as fallback
+- [x] **NOTIF-05**: PWA push notifications work when app is installed
+- [x] **NOTIF-06**: In-app "Requests" tab shows all pending notifications as fallback
 - [x] **NOTIF-07**: Notification delivery failures don't block schedule acceptance
 - [x] **NOTIF-08**: Each notification is sent only once (no repeated alerts)
 
@@ -150,8 +150,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | NOTIF-02 | Phase 5 | Pending |
 | NOTIF-03 | Phase 5 | Pending |
 | NOTIF-04 | Phase 5 | Pending |
-| NOTIF-05 | Phase 5 | Pending |
-| NOTIF-06 | Phase 5 | Pending |
+| NOTIF-05 | Phase 5 | Complete |
+| NOTIF-06 | Phase 5 | Complete |
 | NOTIF-07 | Phase 5 | Complete |
 | NOTIF-08 | Phase 5 | Complete |
 | COUNT-01 | Phase 2 | Pending |

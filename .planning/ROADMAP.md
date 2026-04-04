@@ -55,7 +55,7 @@ Plans:
 Plans:
 - [x] 05-01-PLAN.md — Build backend push/subscription + dedupe/non-blocking notification foundation
 - [ ] 05-02-PLAN.md — Integrate immediate schedule notifications and timezone-aware daily digest pipeline
-- [ ] 05-03-PLAN.md — Implement PWA push handlers, settings opt-in flow, and Requests fallback UX
+- [x] 05-03-PLAN.md — Implement PWA push handlers, settings opt-in flow, and Requests fallback UX
 
 ### Phase 3: Calendar Sync & Conflicts
 **Goal**: Scheduled activities sync bidirectionally with Google Calendar and warn of conflicts
