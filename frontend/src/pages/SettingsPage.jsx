@@ -8,26 +8,55 @@ import NotificationSettings from '../components/Settings/NotificationSettings';
 import CalendarStatus from '../components/Calendar/CalendarStatus';
 import CalendarConnectButton from '../components/Calendar/CalendarConnectButton';
 import { disconnectCalendar } from '../api/calendar';
+import { Button } from '../components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 
 export default function SettingsPage() {
   const dispatch = useDispatch();
   const [calendarRefresh, setCalendarRefresh] = React.useState(0);
   const [disconnecting, setDisconnecting] = React.useState(false);
+  const [backupFile, setBackupFile] = React.useState(null);
+  const [restoringBackup, setRestoringBackup] = React.useState(false);
+  const backupFileInputRef = React.useRef(null);
 
   const handleExport = async () => {
     try {
-      const res = await api.get('/activities');
+      const res = await api.get('/backup/export');
       const json = JSON.stringify(res.data, null, 2);
       const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `tandem-activities-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `tandem-backup-${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      dispatch(addNotification({ type: 'success', message: 'Data exported!' }));
+      dispatch(addNotification({ type: 'success', message: 'Backup exported successfully.' }));
     } catch {
-      dispatch(addNotification({ type: 'error', message: 'Export failed' }));
+      dispatch(addNotification({ type: 'error', message: 'Backup export failed.' }));
+    }
+  };
+
+  const handleRestore = async () => {
+    if (!backupFile) {
+      dispatch(addNotification({ type: 'error', message: 'Please select a backup JSON file first.' }));
+      return;
+    }
+
+    try {
+      setRestoringBackup(true);
+      const fileContents = await backupFile.text();
+      const payload = JSON.parse(fileContents);
+      await api.post('/backup/restore', payload);
+      dispatch(addNotification({ type: 'success', message: 'Backup restored successfully.' }));
+      setBackupFile(null);
+      if (backupFileInputRef.current) {
+        backupFileInputRef.current.value = '';
+      }
+    } catch (error) {
+      const errorMessage = error?.response?.data?.error || 'Backup restore failed.';
+      dispatch(addNotification({ type: 'error', message: errorMessage }));
+    } finally {
+      setRestoringBackup(false);
     }
   };
 
@@ -52,65 +81,94 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 pb-24">
-      <div className="mx-auto max-w-2xl px-4 pt-6 space-y-5">
-        <h1 className="text-2xl font-bold text-gray-100">Settings</h1>
-
-        {/* Suggestions */}
+    <div>
+      <div className="page-shell space-y-5">
         <SuggestionsForm />
 
-        {/* Notifications */}
         <NotificationSettings />
 
-        {/* Calendar */}
-        <div className="rounded-xl bg-gray-900 p-4 space-y-3">
-          <div>
-            <h3 className="text-sm font-semibold text-gray-200">Google Calendar</h3>
-            <p className="mt-0.5 text-xs text-gray-500">Sync activities to your calendar</p>
-          </div>
-          <CalendarStatus refreshTrigger={calendarRefresh} />
-          <div className="flex gap-2">
-            <CalendarConnectButton />
-            <button
-              onClick={handleCalendarDisconnect}
-              disabled={disconnecting}
-              className="flex-1 rounded-lg border border-red-900/50 px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Google Calendar</CardTitle>
+            <CardDescription>Sync activities to your calendar</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <CalendarStatus refreshTrigger={calendarRefresh} />
+            <div className="flex gap-2">
+              <CalendarConnectButton />
+              <Button
+                onClick={handleCalendarDisconnect}
+                disabled={disconnecting}
+                variant="destructive"
+                className="min-h-[44px] flex-1"
+              >
+                {disconnecting ? 'Disconnecting...' : 'Disconnect'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Backup & Restore</CardTitle>
+            <CardDescription>Export your data or restore from a backup JSON file</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button
+              onClick={handleExport}
+              variant="secondary"
+              className="flex w-full min-h-[44px] items-center gap-3"
             >
-              {disconnecting ? 'Disconnecting...' : 'Disconnect'}
-            </button>
-          </div>
-        </div>
+              <svg className="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download backup JSON
+            </Button>
 
-        {/* Data export */}
-        <div className="rounded-xl bg-gray-900 p-4 space-y-3">
-          <div>
-            <h3 className="text-sm font-semibold text-gray-200">Export Data</h3>
-            <p className="mt-0.5 text-xs text-gray-500">Download all your activities as JSON</p>
-          </div>
-          <button
-            onClick={handleExport}
-            className="flex w-full items-center gap-3 rounded-lg border border-gray-700 px-4 py-3 text-sm text-gray-300 hover:bg-gray-800 transition-colors min-h-[44px]"
-          >
-            <svg className="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            Download activities.json
-          </button>
-        </div>
+            <div className="space-y-2">
+              <label htmlFor="backup-json-file" className="text-sm text-slate-300">
+                Backup JSON file
+              </label>
+              <input
+                id="backup-json-file"
+                ref={backupFileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={(event) => {
+                  const selectedFile = event.target.files?.[0] || null;
+                  setBackupFile(selectedFile);
+                }}
+                className="block w-full rounded-lg border border-white/15 bg-[#2a1f34] p-2 text-sm text-slate-100 file:mr-3 file:rounded-md file:border-0 file:bg-[#3a2b49] file:px-3 file:py-2 file:text-slate-100"
+              />
+            </div>
 
-        {/* Account */}
-        <div className="rounded-xl bg-gray-900 p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-gray-200">Account</h3>
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-lg border border-red-900/50 px-4 py-3 text-sm text-red-400 hover:bg-red-950/30 transition-colors min-h-[44px]"
-          >
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            Sign Out
-          </button>
-        </div>
+            <Button
+              onClick={handleRestore}
+              disabled={restoringBackup}
+              className="w-full min-h-[44px]"
+            >
+              {restoringBackup ? 'Restoring...' : 'Restore backup'}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Account</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Button
+              onClick={handleLogout}
+              variant="destructive"
+              className="flex w-full min-h-[44px] items-center gap-3"
+            >
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              Sign Out
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
