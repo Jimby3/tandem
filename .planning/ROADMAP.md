@@ -100,11 +100,14 @@ Plans:
   4. In-app "Requests" tab shows all pending notifications as fallback
   5. Notification delivery failures don't block schedule acceptance
   6. Each notification is sent only once without duplicate alerts
-**Plans**: TBD
+**Plans**: 4 plans
 **UI hint**: yes
 
 Plans:
-- TBD
+- [x] 05-01-PLAN.md — Build backend push/subscription + dedupe/non-blocking notification foundation
+- [x] 05-02-PLAN.md — Integrate immediate schedule notifications and timezone-aware daily digest pipeline
+- [x] 05-03-PLAN.md — Implement PWA push handlers, settings opt-in flow, and Requests fallback UX
+- [ ] 05-04-PLAN.md — Close diagnosed push enable blocker (VAPID config contract + actionable missing-config UX)
 
 ### Phase 6: Export & Backup
 **Goal**: Users can export all data and restore from backup
