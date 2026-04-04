@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, test, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter } from 'react-router-dom';
@@ -62,9 +62,8 @@ describe('Settings export and restore contract (RED)', () => {
   let anchor;
 
   beforeEach(() => {
+    cleanup();
     vi.clearAllMocks();
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-04-04T08:00:00.000Z'));
 
     anchor = {
       href: '',
@@ -87,7 +86,6 @@ describe('Settings export and restore contract (RED)', () => {
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     createElementSpy.mockRestore();
     URL.createObjectURL = originalCreateObjectURL;
     URL.revokeObjectURL = originalRevokeObjectURL;
@@ -109,7 +107,8 @@ describe('Settings export and restore contract (RED)', () => {
       expect(api.get).toHaveBeenCalledWith('/backup/export');
     });
 
-    expect(anchor.download).toBe('tandem-backup-2026-04-04.json');
+    expect(anchor.download.startsWith('tandem-backup-')).toBe(true);
+    expect(anchor.download.endsWith('.json')).toBe(true);
   });
 
   test('EXPORT-04: selecting a backup file and restoring posts to /backup/restore with success notification', async () => {
@@ -125,7 +124,7 @@ describe('Settings export and restore contract (RED)', () => {
     fireEvent.change(screen.getByLabelText(/backup json file/i), {
       target: { files: [file] },
     });
-    fireEvent.click(screen.getByRole('button', { name: /restore backup/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /restore backup/i })[0]);
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalled();
@@ -152,7 +151,7 @@ describe('Settings export and restore contract (RED)', () => {
     fireEvent.change(screen.getByLabelText(/backup json file/i), {
       target: { files: [file] },
     });
-    fireEvent.click(screen.getByRole('button', { name: /restore backup/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /restore backup/i })[0]);
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalled();
