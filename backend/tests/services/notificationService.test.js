@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 
 const mockQuery = jest.fn();
+const mockSendPushNotification = jest.fn();
 
 jest.unstable_mockModule('../../src/config/database.js', () => ({
   default: {
@@ -8,23 +9,34 @@ jest.unstable_mockModule('../../src/config/database.js', () => ({
   },
 }));
 
+jest.unstable_mockModule('../../src/services/pushService.js', () => ({
+  sendPushNotification: mockSendPushNotification,
+}));
+
 const { createNotification } = await import('../../src/services/notificationService.js');
 
 describe('notificationService dedupe behavior', () => {
   beforeEach(() => {
     mockQuery.mockReset();
+    mockSendPushNotification.mockReset();
+    mockSendPushNotification.mockResolvedValue({
+      sent: false,
+      classification: 'push-not-configured',
+    });
   });
 
   test('dedupe key prevents duplicate active unread rows for same recipient + event + related entity', async () => {
-    mockQuery.mockResolvedValue({
-      rows: [{
-        id: 9,
-        user_id: 1,
-        type: 'schedule_proposed',
-        related_schedule_id: 12,
-        is_read: false,
-      }],
-    });
+    mockQuery
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 9,
+          user_id: 1,
+          type: 'schedule_proposed',
+          related_schedule_id: 12,
+          is_read: false,
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [] });
 
     await createNotification(1, {
       type: 'schedule_proposed',
@@ -50,6 +62,9 @@ describe('notificationService dedupe behavior', () => {
         }],
       })
       .mockResolvedValueOnce({
+        rows: [],
+      })
+      .mockResolvedValueOnce({
         rows: [{
           id: 15,
           user_id: 1,
@@ -57,6 +72,9 @@ describe('notificationService dedupe behavior', () => {
           related_schedule_id: 41,
           is_read: false,
         }],
+      })
+      .mockResolvedValueOnce({
+        rows: [],
       });
 
     const first = await createNotification(1, {
@@ -72,10 +90,9 @@ describe('notificationService dedupe behavior', () => {
 
     expect(first.id).toBe(15);
     expect(second.id).toBe(15);
-    expect(mockQuery).toHaveBeenNthCalledWith(
-      2,
-      expect.stringContaining('ON CONFLICT'),
-      expect.any(Array)
+    const notificationInsertCalls = mockQuery.mock.calls.filter(
+      (call) => typeof call[0] === 'string' && call[0].includes('ON CONFLICT')
     );
+    expect(notificationInsertCalls).toHaveLength(2);
   });
 });

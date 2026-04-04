@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { sendPushNotification } from './pushService.js';
 
 /**
  * Create a notification for a user.
@@ -14,12 +15,56 @@ export async function createNotification(userId, {
 }) {
   const result = await pool.query(
     `INSERT INTO notifications
-       (user_id, type, message, related_activity_id, related_schedule_id, batch_date)
-     VALUES ($1, $2, $3, $4, $5, CURRENT_DATE)
+       (user_id, type, message, related_activity_id, related_schedule_id, batch_date, is_read)
+     VALUES ($1, $2, $3, $4, $5, CURRENT_DATE, FALSE)
+     ON CONFLICT (user_id, type, COALESCE(related_activity_id, 0), COALESCE(related_schedule_id, 0))
+     WHERE (is_read = FALSE)
+     DO UPDATE
+       SET message = EXCLUDED.message,
+           batch_date = EXCLUDED.batch_date
      RETURNING *`,
     [userId, type, message, relatedActivityId, relatedScheduleId]
   );
-  return result.rows[0];
+  const notification = result.rows[0];
+
+  try {
+    const subscriptionResult = await pool.query(
+      `SELECT endpoint, p256dh_key, auth_key
+       FROM push_subscriptions
+       WHERE user_id = $1`,
+      [userId]
+    );
+
+    for (const subscription of subscriptionResult.rows) {
+      const sendResult = await sendPushNotification(
+        {
+          endpoint: subscription.endpoint,
+          keys: {
+            p256dh: subscription.p256dh_key,
+            auth: subscription.auth_key,
+          },
+        },
+        {
+          type,
+          message,
+          notificationId: notification.id,
+          relatedActivityId,
+          relatedScheduleId,
+        }
+      );
+
+      if (!sendResult.sent && sendResult.classification === 'invalid-subscription') {
+        await pool.query(
+          'DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = $2',
+          [userId, subscription.endpoint]
+        );
+      }
+    }
+  } catch (error) {
+    console.error('[notificationService] push delivery failed:', error.message);
+  }
+
+  return notification;
 }
 
 /**
@@ -117,4 +162,67 @@ export async function getUnreadCount(userId) {
     [userId]
   );
   return parseInt(result.rows[0].count, 10);
+}
+
+/**
+ * Save or update a push subscription for the current user.
+ * @param {number} userId
+ * @param {{ endpoint: string, keys: { p256dh: string, auth: string }}} subscription
+ * @returns {Promise<object>}
+ */
+export async function upsertPushSubscription(userId, subscription) {
+  const endpoint = subscription?.endpoint;
+  const p256dh = subscription?.keys?.p256dh;
+  const auth = subscription?.keys?.auth;
+
+  if (!endpoint || !p256dh || !auth) {
+    const err = new Error('Invalid push subscription payload');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const result = await pool.query(
+    `INSERT INTO push_subscriptions (user_id, endpoint, p256dh_key, auth_key)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (user_id, endpoint)
+     DO UPDATE
+       SET p256dh_key = EXCLUDED.p256dh_key,
+           auth_key = EXCLUDED.auth_key,
+           updated_at = CURRENT_TIMESTAMP
+     RETURNING id, user_id, endpoint, created_at, updated_at`,
+    [userId, endpoint, p256dh, auth]
+  );
+
+  return result.rows[0];
+}
+
+/**
+ * List push subscriptions for the current user.
+ * @param {number} userId
+ * @returns {Promise<object[]>}
+ */
+export async function listPushSubscriptions(userId) {
+  const result = await pool.query(
+    `SELECT id, user_id, endpoint, created_at, updated_at
+     FROM push_subscriptions
+     WHERE user_id = $1
+     ORDER BY created_at DESC`,
+    [userId]
+  );
+  return result.rows;
+}
+
+/**
+ * Delete a user's push subscription by endpoint.
+ * @param {number} userId
+ * @param {string} endpoint
+ * @returns {Promise<boolean>}
+ */
+export async function deletePushSubscription(userId, endpoint) {
+  const result = await pool.query(
+    `DELETE FROM push_subscriptions
+     WHERE user_id = $1 AND endpoint = $2`,
+    [userId, endpoint]
+  );
+  return result.rowCount > 0;
 }

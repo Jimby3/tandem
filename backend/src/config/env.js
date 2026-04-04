@@ -24,4 +24,9 @@ export const config = {
   schedule: {
     graceMinutes: Number.parseInt(process.env.SCHEDULE_GRACE_MINUTES || '15', 10),
   },
+  push: {
+    vapidPublicKey: process.env.PUSH_VAPID_PUBLIC_KEY || '',
+    vapidPrivateKey: process.env.PUSH_VAPID_PRIVATE_KEY || '',
+    vapidContact: process.env.PUSH_VAPID_CONTACT || 'mailto:admin@example.com',
+  },
 };

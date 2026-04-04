@@ -10,6 +10,16 @@ jest.unstable_mockModule('web-push', () => ({
   },
 }));
 
+jest.unstable_mockModule('../../src/config/env.js', () => ({
+  config: {
+    push: {
+      vapidPublicKey: 'test-public-key',
+      vapidPrivateKey: 'test-private-key',
+      vapidContact: 'mailto:test@example.com',
+    },
+  },
+}));
+
 describe('pushService non-blocking behavior', () => {
   test('does not throw on push failure', async () => {
     const pushService = await import('../../src/services/pushService.js');

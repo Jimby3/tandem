@@ -21,7 +21,8 @@
     "googleapis": "^171.4.0",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.3",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "jest": "^29.7.0",

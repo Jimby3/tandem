@@ -9,17 +9,13 @@ dotenv.config();
 const { Pool } = pg;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const pool = new Pool(
-  process.env.DATABASE_URL
-    ? { connectionString: process.env.DATABASE_URL }
-    : {
-        host: process.env.DB_HOST || 'localhost',
-        port: parseInt(process.env.DB_PORT || '5432', 10),
-        database: process.env.DB_NAME || 'tandem_db',
-        user: process.env.DB_USER || 'tandem',
-        password: process.env.DB_PASSWORD || '',
-      }
-);
+const pool = new Pool({
+  host: process.env.DB_HOST || process.env.POSTGRES_HOST || 'localhost',
+  port: parseInt(process.env.DB_PORT || process.env.POSTGRES_PORT || '5432', 10),
+  database: process.env.DB_NAME || process.env.POSTGRES_DB || 'tandem_db',
+  user: process.env.DB_USER || process.env.POSTGRES_USER || 'tandem',
+  password: String(process.env.DB_PASSWORD || process.env.POSTGRES_PASSWORD || ''),
+});
 
 const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
 
