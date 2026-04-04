@@ -34,6 +34,14 @@ export default function NotificationSettings() {
     try {
       const result = await enablePushNotifications();
       if (result.enabled === false || result.subscribed === false) {
+        if (result.reason === 'missing-vapid-key') {
+          setPushStatus({
+            type: 'error',
+            message:
+              'Push setup missing: set VITE_PUSH_VAPID_PUBLIC_KEY and matching backend PUSH_VAPID_PUBLIC_KEY/PUSH_VAPID_PRIVATE_KEY values, then retry.',
+          });
+          return;
+        }
         setPushStatus({
           type: 'error',
           message: 'Push delivery failed. Open Requests to respond in-app and continue.',

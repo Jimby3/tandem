@@ -14,7 +14,7 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 function getVapidPublicKey() {
-  return import.meta.env.VITE_PUSH_VAPID_PUBLIC_KEY || '';
+  return (import.meta.env.VITE_PUSH_VAPID_PUBLIC_KEY || '').trim();
 }
 
 export async function requestPushPermission() {
