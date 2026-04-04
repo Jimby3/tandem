@@ -21,6 +21,7 @@ const mockDeleteCalendarEvent = jest.fn();
 const mockUpdateCalendarEvent = jest.fn();
 const mockCheckConflicts = jest.fn();
 const mockCreateNotification = jest.fn();
+const mockSendImmediatePush = jest.fn();
 
 jest.unstable_mockModule('../src/services/calendarService.js', () => ({
   createCalendarEvent: mockCreateCalendarEvent,
@@ -31,6 +32,7 @@ jest.unstable_mockModule('../src/services/calendarService.js', () => ({
 
 jest.unstable_mockModule('../src/services/notificationService.js', () => ({
   createNotification: mockCreateNotification,
+  sendImmediatePushToUser: mockSendImmediatePush,
 }));
 
 const scheduleService = await import('../src/services/scheduleService.js');
@@ -45,11 +47,13 @@ describe('scheduleService calendar lifecycle behaviors', () => {
     mockUpdateCalendarEvent.mockClear();
     mockCheckConflicts.mockClear();
     mockCreateNotification.mockClear();
+    mockSendImmediatePush.mockClear();
     mockCreateCalendarEvent.mockResolvedValue({ id: 'evt-default' });
     mockDeleteCalendarEvent.mockResolvedValue(undefined);
     mockUpdateCalendarEvent.mockResolvedValue({ id: 'evt-default' });
     mockCheckConflicts.mockResolvedValue([]);
     mockCreateNotification.mockResolvedValue({ id: 1 });
+    mockSendImmediatePush.mockResolvedValue({ sent: true });
   });
 
   describe('confirmSchedule', () => {
@@ -235,6 +239,116 @@ describe('scheduleService calendar lifecycle behaviors', () => {
       const [, conflictStart, conflictEnd] = mockCheckConflicts.mock.calls[0];
       expect(conflictStart).toBe(proposedTime);
       expect(new Date(conflictEnd).toISOString()).toBe('2026-05-02T11:00:00.000Z');
+    });
+
+    test('NOTIF-01: proposal persists in-app notification and attempts immediate push for partner', async () => {
+      const proposedTime = '2026-05-02T10:00:00.000Z';
+      mockQuery
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({ rows: [{ duration_minutes: 60 }] }) // activity lookup
+        .mockResolvedValueOnce({
+          rows: [{ id: 900, activity_id: 9, proposed_by_user_id: 1, status: 'Pending' }],
+        }) // insert schedule
+        .mockResolvedValueOnce({ rows: [{ id: 2 }] }) // partner lookup
+        .mockResolvedValueOnce(undefined); // COMMIT
+
+      await scheduleService.proposeSchedule(9, proposedTime, 1);
+
+      expect(mockCreateNotification).toHaveBeenCalledWith(
+        2,
+        expect.objectContaining({
+          type: 'schedule_proposed',
+          relatedActivityId: 9,
+          relatedScheduleId: 900,
+        })
+      );
+      expect(mockSendImmediatePush).toHaveBeenCalledWith(
+        2,
+        expect.objectContaining({
+          type: 'schedule_proposed',
+        })
+      );
+    });
+
+    test('NOTIF-07 non-blocking push failure: proposal still succeeds when push transport rejects', async () => {
+      const proposedTime = '2026-05-02T10:00:00.000Z';
+      mockSendImmediatePush.mockRejectedValueOnce(new Error('push transport down'));
+      mockQuery
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({ rows: [{ duration_minutes: 60 }] }) // activity lookup
+        .mockResolvedValueOnce({
+          rows: [{ id: 901, activity_id: 9, proposed_by_user_id: 1, status: 'Pending' }],
+        }) // insert schedule
+        .mockResolvedValueOnce({ rows: [{ id: 2 }] }) // partner lookup
+        .mockResolvedValueOnce(undefined); // COMMIT
+
+      await expect(scheduleService.proposeSchedule(9, proposedTime, 1)).resolves.toEqual(
+        expect.objectContaining({
+          schedule: expect.objectContaining({ id: 901 }),
+        })
+      );
+    });
+  });
+
+  describe('immediate schedule lifecycle notifications', () => {
+    test('NOTIF-01/02: cancellation persists in-app notification and attempts immediate push for partner', async () => {
+      mockQuery
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 88,
+              activity_id: 9,
+              proposed_by_user_id: 1,
+              confirmed_by_user_id: 2,
+              proposer_calendar_event_id: null,
+              partner_calendar_event_id: null,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({ rows: [{ id: 88, status: 'Cancelled' }] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce(undefined); // COMMIT
+
+      await scheduleService.cancelSchedule(88, 1);
+
+      expect(mockCreateNotification).toHaveBeenCalledWith(
+        2,
+        expect.objectContaining({
+          type: 'schedule_cancelled',
+          relatedActivityId: 9,
+          relatedScheduleId: 88,
+        })
+      );
+      expect(mockSendImmediatePush).toHaveBeenCalledWith(
+        2,
+        expect.objectContaining({ type: 'schedule_cancelled' })
+      );
+    });
+
+    test('NOTIF-07 non-blocking push failure: cancellation succeeds when push transport rejects', async () => {
+      mockSendImmediatePush.mockRejectedValueOnce(new Error('push transport down'));
+      mockQuery
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 889,
+              activity_id: 9,
+              proposed_by_user_id: 1,
+              confirmed_by_user_id: 2,
+              proposer_calendar_event_id: null,
+              partner_calendar_event_id: null,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({ rows: [{ id: 889, status: 'Cancelled' }] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce(undefined); // COMMIT
+
+      await expect(scheduleService.cancelSchedule(889, 1)).resolves.toEqual(
+        expect.objectContaining({ status: 'Cancelled' })
+      );
     });
   });
 
