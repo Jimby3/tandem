@@ -11,7 +11,6 @@ import {
 } from '../store/slices/deletionRequestsSlice';
 import { addNotification } from '../store/slices/notificationsSlice';
 import ScoreForm from '../components/Scoring/ScoreForm';
-import ConfirmedSchedulesPanel from '../components/Scheduling/ConfirmedSchedulesPanel';
 import Modal from '../components/Common/Modal';
 
 export default function RequestsPage() {
@@ -25,6 +24,7 @@ export default function RequestsPage() {
 
   const [scoringActivity, setScoringActivity] = useState(null);
   const [showScoreModal, setShowScoreModal] = useState(false);
+  const [activeInboxTab, setActiveInboxTab] = useState('all');
 
   useEffect(() => {
     dispatch(fetchReadyToScore());
@@ -98,32 +98,61 @@ export default function RequestsPage() {
 
   const sentRequestsCount = sentPendingScores.length + sentPendingSchedules.length + sentDeletionRequests.length;
   const totalCount = readyToScore.length + pendingSchedules.length + deletionRequests.length;
+  const hasPushFailureFallback = pendingSchedules.some((schedule) => schedule.push_status === 'failed');
+  const inboxTabs = [
+    { key: 'all', label: 'All', count: totalCount },
+    { key: 'score', label: 'Score', count: readyToScore.length },
+    { key: 'schedule', label: 'Schedule', count: pendingSchedules.length },
+    { key: 'delete', label: 'Delete', count: deletionRequests.length },
+  ];
+  const showScoreSection = activeInboxTab === 'all' || activeInboxTab === 'score';
+  const showScheduleSection = activeInboxTab === 'all' || activeInboxTab === 'schedule';
+  const showDeleteSection = activeInboxTab === 'all' || activeInboxTab === 'delete';
 
   return (
-    <div className="min-h-screen bg-gray-950 pb-24">
-      <div className="mx-auto max-w-2xl px-4 pt-6 space-y-6">
+    <div>
+      <div className="page-shell space-y-6">
+        <div className="page-header">
+          <p className="page-label">Inbox</p>
+          <h1 className="page-title">Requests</h1>
+          <p className="page-subtitle">Handle all partner prompts in one prioritized queue.</p>
+        </div>
+
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold text-gray-100">Requests</h1>
+          <h2 className="text-lg font-semibold text-white">Needs Your Response</h2>
           {totalCount > 0 && (
-            <span className="flex h-6 min-w-[24px] items-center justify-center rounded-full bg-indigo-600 px-1.5 text-xs font-bold text-white">
+            <span className="flex h-6 min-w-[24px] items-center justify-center rounded-full border border-emerald-400/60 bg-emerald-500/20 px-1.5 text-xs font-bold text-emerald-200">
               {totalCount}
             </span>
           )}
         </div>
 
-        {/* ── Needs Scoring ─────────────────────────────────────────────────── */}
-        <section>
+        <div className="segmented grid-cols-4">
+          {inboxTabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveInboxTab(tab.key)}
+              className={`segmented-item ${activeInboxTab === tab.key ? 'segmented-item-active' : ''}`}
+            >
+              {tab.label} {tab.count > 0 ? `(${tab.count})` : ''}
+            </button>
+          ))}
+        </div>
+
+        {showScoreSection && (
+        <section className="panel space-y-3">
           <div className="flex items-center gap-2 mb-3">
-            <h2 className="text-base font-semibold text-gray-200">Needs Scoring</h2>
+            <h2 className="text-base font-semibold text-white">Needs Scoring</h2>
             {readyToScore.length > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-600 px-1.5 text-xs font-bold text-white">
+              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-500/20 px-1.5 text-xs font-bold text-emerald-200">
                 {readyToScore.length}
               </span>
             )}
           </div>
 
           {readyToScore.length === 0 ? (
-            <div className="rounded-xl bg-gray-900 p-6 text-center text-gray-500">
+            <div className="panel-soft p-6 text-center text-slate-500">
               <p>Nothing to score right now</p>
             </div>
           ) : (
@@ -131,17 +160,17 @@ export default function RequestsPage() {
               {readyToScore.map((activity) => (
                 <div
                   key={activity.id}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-gray-900 p-4"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/70 p-4"
                 >
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-medium text-gray-100 truncate">{activity.title}</h3>
+                    <h3 className="truncate font-medium text-white">{activity.title}</h3>
                     {activity.description && (
-                      <p className="mt-0.5 text-sm text-gray-400 line-clamp-1">{activity.description}</p>
+                      <p className="mt-0.5 line-clamp-1 text-sm text-slate-300/80">{activity.description}</p>
                     )}
                   </div>
                   <button
                     onClick={() => handleScoreClick(activity)}
-                    className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 active:scale-95 transition-transform"
+                    className="btn-primary shrink-0"
                   >
                     Score It
                   </button>
@@ -150,33 +179,37 @@ export default function RequestsPage() {
             </div>
           )}
         </section>
+        )}
 
-        {/* ── Proposed Schedules ────────────────────────────────────────────── */}
-        <section>
+        {showScheduleSection && (
+        <section className="panel space-y-3">
           <div className="flex items-center gap-2 mb-3">
-            <h2 className="text-base font-semibold text-gray-200">Proposed Schedules</h2>
+            <h2 className="text-base font-semibold text-white">Proposed Schedules</h2>
             {pendingSchedules.length > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-violet-600 px-1.5 text-xs font-bold text-white">
+              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-500/20 px-1.5 text-xs font-bold text-emerald-200">
                 {pendingSchedules.length}
               </span>
             )}
           </div>
 
           {pendingSchedules.length === 0 ? (
-            <div className="rounded-xl bg-gray-900 p-6 text-center text-gray-500">
-              <p>No proposed schedules</p>
+            <div className="panel-soft p-6 text-center text-slate-500">
+              <p className="font-medium text-slate-300">No pending notifications</p>
+              <p className="mt-2 text-sm text-slate-500">
+                You’re all caught up. New schedule updates and requests will appear here automatically.
+              </p>
             </div>
           ) : (
             <div className="space-y-2">
               {pendingSchedules.map((schedule) => (
                 <div
                   key={schedule.id}
-                  className="rounded-xl bg-gray-900 p-4 space-y-3"
+                  className="space-y-3 rounded-2xl border border-white/10 bg-slate-900/70 p-4"
                 >
                   <div>
-                    <h3 className="font-medium text-gray-100">{schedule.activity_title}</h3>
+                    <h3 className="font-medium text-white">{schedule.activity_title}</h3>
                     {(schedule.scheduled_for || schedule.proposed_time) && (
-                      <p className="mt-0.5 text-sm text-gray-400">
+                      <p className="mt-0.5 text-sm text-slate-300/80">
                         {new Date(schedule.scheduled_for || schedule.proposed_time).toLocaleDateString(undefined, {
                           weekday: 'short',
                           month: 'short',
@@ -187,19 +220,19 @@ export default function RequestsPage() {
                       </p>
                     )}
                     {schedule.proposed_by_username && (
-                      <p className="mt-0.5 text-xs text-gray-500">Proposed by {schedule.proposed_by_username}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">Proposed by {schedule.proposed_by_username}</p>
                     )}
                   </div>
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleConfirmSchedule(schedule.id)}
-                      className="flex-1 rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-600 active:scale-95 transition-transform"
+                      className="btn-success flex-1"
                     >
                       Confirm
                     </button>
                     <button
                       onClick={() => handleCancelSchedule(schedule.id)}
-                      className="flex-1 rounded-lg border border-gray-700 px-3 py-1.5 text-sm font-medium text-gray-400 hover:bg-gray-800 active:scale-95 transition-transform"
+                      className="btn-secondary flex-1"
                     >
                       Decline
                     </button>
@@ -208,24 +241,27 @@ export default function RequestsPage() {
               ))}
             </div>
           )}
+          {hasPushFailureFallback && (
+            <p className="text-xs text-red-300">
+              Push delivery failed. Open Requests to respond in-app and continue.
+            </p>
+          )}
         </section>
+        )}
 
-        {/* ── Confirmed Schedules ───────────────────────────────────────────── */}
-        <ConfirmedSchedulesPanel />
-
-        {/* ── Deletion Requests ─────────────────────────────────────────────── */}
-        <section>
+        {showDeleteSection && (
+        <section className="panel space-y-3">
           <div className="flex items-center gap-2 mb-3">
-            <h2 className="text-base font-semibold text-gray-200">Deletion Requests</h2>
+            <h2 className="text-base font-semibold text-white">Deletion Requests</h2>
             {deletionRequests.length > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-700 px-1.5 text-xs font-bold text-white">
+              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full border border-red-400/50 bg-red-500/20 px-1.5 text-xs font-bold text-red-200">
                 {deletionRequests.length}
               </span>
             )}
           </div>
 
           {deletionRequests.length === 0 ? (
-            <div className="rounded-xl bg-gray-900 p-6 text-center text-gray-500">
+            <div className="panel-soft p-6 text-center text-slate-500">
               <p>No deletion requests</p>
             </div>
           ) : (
@@ -233,27 +269,27 @@ export default function RequestsPage() {
               {deletionRequests.map((req) => (
                 <div
                   key={req.id}
-                  className="rounded-xl bg-gray-900 p-4 space-y-3"
+                  className="space-y-3 rounded-2xl border border-white/10 bg-slate-900/70 p-4"
                 >
                   <div>
-                    <h3 className="font-medium text-gray-100">{req.activity_title}</h3>
-                    <p className="mt-0.5 text-xs text-gray-500">
+                    <h3 className="font-medium text-white">{req.activity_title}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
                       Requested by {req.requested_by_username}
                     </p>
                     {req.reason && (
-                      <p className="mt-1 text-sm text-gray-400 italic">"{req.reason}"</p>
+                      <p className="mt-1 text-sm italic text-slate-300/80">"{req.reason}"</p>
                     )}
                   </div>
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleApproveDeletion(req.id)}
-                      className="flex-1 rounded-lg bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-600 active:scale-95 transition-transform"
+                      className="btn-danger flex-1"
                     >
                       Delete It
                     </button>
                     <button
                       onClick={() => handleRejectDeletion(req.id)}
-                      className="flex-1 rounded-lg border border-gray-700 px-3 py-1.5 text-sm font-medium text-gray-400 hover:bg-gray-800 active:scale-95 transition-transform"
+                      className="btn-secondary flex-1"
                     >
                       Keep It
                     </button>
@@ -263,15 +299,16 @@ export default function RequestsPage() {
             </div>
           )}
         </section>
+        )}
 
         {/* ── Sent Requests ─────────────────────────────────────────────────── */}
-        <section>
-          <details className="rounded-xl bg-gray-900 p-4" open={sentRequestsCount > 0}>
+        <section className="pb-2">
+          <details className="panel" open={sentRequestsCount > 0}>
             <summary className="cursor-pointer list-none">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-gray-200">Sent Requests</h2>
+                <h2 className="text-base font-semibold text-white">Sent Requests</h2>
                 {sentRequestsCount > 0 && (
-                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-sky-700 px-1.5 text-xs font-bold text-white">
+                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-500/20 px-1.5 text-xs font-bold text-emerald-200">
                     {sentRequestsCount}
                   </span>
                 )}
@@ -279,23 +316,23 @@ export default function RequestsPage() {
             </summary>
 
             {sentRequestsCount === 0 ? (
-              <div className="mt-3 rounded-lg bg-gray-950 p-4 text-center text-gray-500">
+              <div className="mt-3 rounded-xl border border-white/10 bg-slate-950/60 p-4 text-center text-slate-500">
                 <p>No outgoing pending requests</p>
               </div>
             ) : (
               <div className="mt-3 space-y-2">
                 {sentPendingScores.map((activity) => (
-                  <div key={`sent-score-${activity.id}`} className="rounded-lg bg-gray-950 p-3">
-                    <p className="font-medium text-gray-100">{activity.title}</p>
-                    <p className="mt-1 text-xs text-sky-400">Scoring request pending</p>
+                  <div key={`sent-score-${activity.id}`} className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
+                    <p className="font-medium text-white">{activity.title}</p>
+                    <p className="mt-1 text-xs text-emerald-300">Scoring request pending</p>
                   </div>
                 ))}
 
                 {sentPendingSchedules.map((schedule) => (
-                  <div key={`sent-schedule-${schedule.id}`} className="rounded-lg bg-gray-950 p-3">
-                    <p className="font-medium text-gray-100">{schedule.activity_title}</p>
+                  <div key={`sent-schedule-${schedule.id}`} className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
+                    <p className="font-medium text-white">{schedule.activity_title}</p>
                     {(schedule.scheduled_for || schedule.proposed_time) && (
-                      <p className="text-sm text-gray-400">
+                      <p className="text-sm text-slate-300/80">
                         Proposed for{' '}
                         {new Date(schedule.scheduled_for || schedule.proposed_time).toLocaleDateString(undefined, {
                           weekday: 'short',
@@ -306,15 +343,15 @@ export default function RequestsPage() {
                         })}
                       </p>
                     )}
-                    <p className="mt-1 text-xs text-sky-400">Schedule request pending</p>
+                    <p className="mt-1 text-xs text-emerald-300">Schedule request pending</p>
                   </div>
                 ))}
 
                 {sentDeletionRequests.map((req) => (
-                  <div key={`sent-delete-${req.id}`} className="rounded-lg bg-gray-950 p-3">
-                    <p className="font-medium text-gray-100">{req.activity_title}</p>
-                    {req.reason && <p className="mt-0.5 text-sm text-gray-400 italic">"{req.reason}"</p>}
-                    <p className="mt-1 text-xs text-sky-400">Deletion request pending</p>
+                  <div key={`sent-delete-${req.id}`} className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
+                    <p className="font-medium text-white">{req.activity_title}</p>
+                    {req.reason && <p className="mt-0.5 text-sm italic text-slate-300/80">"{req.reason}"</p>}
+                    <p className="mt-1 text-xs text-emerald-300">Deletion request pending</p>
                   </div>
                 ))}
               </div>

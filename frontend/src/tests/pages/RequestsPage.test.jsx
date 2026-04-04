@@ -93,7 +93,7 @@ describe('RequestsPage request flow', () => {
     });
   });
 
-  test('renders notification fallback queue items and fallback empty state copy', async () => {
+  test('renders notification fallback queue items and fallback error copy when push fails', async () => {
     api.get.mockImplementation((url) => {
       if (url === '/scores/ready') {
         return Promise.resolve({ data: { activities: [] } });
@@ -150,12 +150,50 @@ describe('RequestsPage request flow', () => {
 
     await waitFor(() => {
       expect(screen.queryByText(/fallback dinner plan/i)).not.toBeNull();
+      expect(
+        screen.queryByText(/Push delivery failed\. Open Requests to respond in-app and continue\./i)
+      ).not.toBeNull();
+    });
+  });
+
+  test('shows fallback empty state copy when no pending notification-backed requests exist', async () => {
+    api.get.mockImplementation((url) => {
+      if (url === '/scores/ready' || url === '/scores/sent-pending') {
+        return Promise.resolve({ data: { activities: [] } });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    renderPage({
+      schedule: {
+        items: [],
+        pending: [],
+        sentPending: [],
+        next: null,
+        lastAutoCompletedScheduleId: null,
+        loading: false,
+        error: null,
+      },
+      scores: {
+        readyToScore: [],
+        sentPending: [],
+        byActivity: {},
+        loading: false,
+        error: null,
+      },
+      deletionRequests: {
+        items: [],
+        sentItems: [],
+        loading: false,
+        error: null,
+      },
+      notifications: { items: [] },
+    });
+
+    await waitFor(() => {
       expect(screen.queryByText(/No pending notifications/i)).not.toBeNull();
       expect(
         screen.queryByText(/New schedule updates and requests will appear here automatically/i)
-      ).not.toBeNull();
-      expect(
-        screen.queryByText(/Push delivery failed\. Open Requests to respond in-app and continue\./i)
       ).not.toBeNull();
     });
   });

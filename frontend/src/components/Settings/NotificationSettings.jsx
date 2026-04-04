@@ -1,5 +1,6 @@
 // frontend/src/components/Settings/NotificationSettings.jsx
 import { useState, useEffect } from 'react';
+import { enablePushNotifications } from '../../services/pushApi';
 
 const PREFS_KEY = 'tandem_notification_prefs';
 
@@ -10,6 +11,7 @@ const defaultPrefs = {
 };
 
 export default function NotificationSettings() {
+  const [pushStatus, setPushStatus] = useState({ type: 'idle', message: '' });
   const [prefs, setPrefs] = useState(() => {
     try {
       const saved = localStorage.getItem(PREFS_KEY);
@@ -27,6 +29,26 @@ export default function NotificationSettings() {
     setPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const handleEnablePush = async () => {
+    setPushStatus({ type: 'pending', message: 'Requesting permission…' });
+    try {
+      const result = await enablePushNotifications();
+      if (result.enabled === false || result.subscribed === false) {
+        setPushStatus({
+          type: 'error',
+          message: 'Push delivery failed. Open Requests to respond in-app and continue.',
+        });
+        return;
+      }
+      setPushStatus({ type: 'success', message: 'Push notifications enabled for this device.' });
+    } catch {
+      setPushStatus({
+        type: 'error',
+        message: 'Push delivery failed. Open Requests to respond in-app and continue.',
+      });
+    }
+  };
+
   const items = [
     { key: 'scoring', label: 'Scoring Updates', desc: 'When activities are ready to score or scored' },
     { key: 'scheduling', label: 'Scheduling', desc: 'Proposals, confirmations, and cancellations' },
@@ -34,20 +56,32 @@ export default function NotificationSettings() {
   ];
 
   return (
-    <div className="rounded-xl bg-gray-900 p-4 space-y-3">
-      <h3 className="text-sm font-semibold text-gray-200">Notifications</h3>
+    <div className="panel space-y-3">
+      <h3 className="text-sm font-semibold text-white">Notifications</h3>
+      <button
+        type="button"
+        onClick={handleEnablePush}
+        className="btn-primary w-full"
+      >
+        Enable Push Notifications
+      </button>
+      {pushStatus.type !== 'idle' && (
+        <p className={`text-xs ${pushStatus.type === 'error' ? 'text-red-300' : 'text-slate-300'}`}>
+          {pushStatus.message}
+        </p>
+      )}
       <div className="space-y-3">
         {items.map(({ key, label, desc }) => (
           <div key={key} className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm text-gray-300">{label}</p>
-              <p className="text-xs text-gray-500">{desc}</p>
+              <p className="text-sm text-slate-200">{label}</p>
+              <p className="text-xs text-slate-500">{desc}</p>
             </div>
             <button
               type="button"
               onClick={() => toggle(key)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-                prefs[key] ? 'bg-indigo-600' : 'bg-gray-700'
+              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                prefs[key] ? 'bg-sky-500' : 'bg-slate-700'
               }`}
             >
               <span
