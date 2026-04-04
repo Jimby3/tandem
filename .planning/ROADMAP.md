@@ -118,11 +118,13 @@ Plans:
   2. User can export all remember entries as JSON from settings
   3. Export includes complete activity history with dates and metadata
   4. User can restore data from exported JSON with one-click action
-**Plans**: TBD
+**Plans**: 3 plans
 **UI hint**: yes
 
 Plans:
-- TBD
+- [ ] 06-01-PLAN.md — Create Wave 0 RED fixtures and export/restore contract tests for backend + Settings UI
+- [ ] 06-02-PLAN.md — Implement authenticated backend backup export/restore API with canonical envelope and transactional restore
+- [ ] 06-03-PLAN.md — Wire Settings backup download/upload UX to backend endpoints with passing regression tests
 
 ### Phase 7: Testing & PWA
 **Goal**: Comprehensive test coverage and offline-first PWA capabilities
