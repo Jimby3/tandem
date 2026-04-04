@@ -6,7 +6,7 @@ import {
   updateCalendarEvent,
   checkConflicts,
 } from './calendarService.js';
-import { createNotification } from './notificationService.js';
+import { createNotification, sendImmediatePushToUser } from './notificationService.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -124,6 +124,41 @@ async function completeScheduleTransition(client, schedule) {
   };
 }
 
+async function notifyScheduleEvent({
+  recipientUserIds,
+  type,
+  message,
+  relatedActivityId,
+  relatedScheduleId,
+}) {
+  await Promise.all(
+    recipientUserIds.map(async (recipientUserId) => {
+      try {
+        const notification = await createNotification(recipientUserId, {
+          type,
+          message,
+          relatedActivityId,
+          relatedScheduleId,
+        });
+
+        try {
+          await sendImmediatePushToUser(recipientUserId, {
+            type,
+            message,
+            notificationId: notification?.id ?? null,
+            relatedActivityId,
+            relatedScheduleId,
+          });
+        } catch (pushErr) {
+          console.error('[scheduleService] push send failed:', pushErr.message);
+        }
+      } catch (notificationErr) {
+        console.error('[scheduleService] notification write failed:', notificationErr.message);
+      }
+    })
+  );
+}
+
 // ── Service functions ─────────────────────────────────────────────────────────
 
 /**
@@ -178,8 +213,28 @@ export async function proposeSchedule(activityId, proposedTime, userId) {
     );
 
     const schedule = insertResult.rows[0];
+    const partnerResult = await client.query(
+      `SELECT id
+       FROM users
+       WHERE id != $1
+       ORDER BY id ASC
+       LIMIT 1`,
+      [userId]
+    );
+    const partnerUserId = partnerResult.rows[0]?.id;
 
     await client.query('COMMIT');
+
+    if (Number.isInteger(partnerUserId)) {
+      await notifyScheduleEvent({
+        recipientUserIds: [partnerUserId],
+        type: 'schedule_proposed',
+        message: 'Your partner proposed a schedule.',
+        relatedActivityId: activityId,
+        relatedScheduleId: schedule.id,
+      });
+    }
+
     return { schedule, conflicts };
   } catch (err) {
     await client.query('ROLLBACK');
@@ -292,6 +347,17 @@ export async function confirmSchedule(scheduleId, userId) {
     }
 
     await client.query('COMMIT');
+
+    if (Number.isInteger(schedule.proposed_by_user_id)) {
+      await notifyScheduleEvent({
+        recipientUserIds: [schedule.proposed_by_user_id],
+        type: 'schedule_confirmed',
+        message: 'Your partner confirmed the schedule.',
+        relatedActivityId: schedule.activity_id,
+        relatedScheduleId: schedule.id,
+      });
+    }
+
     return updatedSchedule;
   } catch (err) {
     await client.query('ROLLBACK');
@@ -428,6 +494,22 @@ export async function cancelSchedule(scheduleId, userId) {
     );
 
     await client.query('COMMIT');
+
+    const recipientUserIds = [...new Set([
+      schedule.proposed_by_user_id,
+      schedule.confirmed_by_user_id,
+    ].filter((id) => Number.isInteger(id) && id !== userId))];
+
+    if (recipientUserIds.length > 0) {
+      await notifyScheduleEvent({
+        recipientUserIds,
+        type: 'schedule_cancelled',
+        message: 'A scheduled activity was cancelled.',
+        relatedActivityId: schedule.activity_id,
+        relatedScheduleId: schedule.id,
+      });
+    }
+
     return result.rows[0];
   } catch (err) {
     await client.query('ROLLBACK');

@@ -25,8 +25,17 @@ export async function createNotification(userId, {
      RETURNING *`,
     [userId, type, message, relatedActivityId, relatedScheduleId]
   );
-  const notification = result.rows[0];
+  return result.rows[0];
+}
 
+/**
+ * Attempt immediate push delivery for a user's active subscriptions.
+ * Non-blocking: never throws to callers.
+ * @param {number} userId
+ * @param {Record<string, unknown>} payload
+ * @returns {Promise<{ sent: number, attempted: number }>}
+ */
+export async function sendImmediatePushToUser(userId, payload) {
   try {
     const subscriptionResult = await pool.query(
       `SELECT endpoint, p256dh_key, auth_key
@@ -35,6 +44,7 @@ export async function createNotification(userId, {
       [userId]
     );
 
+    let sent = 0;
     for (const subscription of subscriptionResult.rows) {
       const sendResult = await sendPushNotification(
         {
@@ -44,14 +54,12 @@ export async function createNotification(userId, {
             auth: subscription.auth_key,
           },
         },
-        {
-          type,
-          message,
-          notificationId: notification.id,
-          relatedActivityId,
-          relatedScheduleId,
-        }
+        payload
       );
+
+      if (sendResult.sent) {
+        sent += 1;
+      }
 
       if (!sendResult.sent && sendResult.classification === 'invalid-subscription') {
         await pool.query(
@@ -60,11 +68,12 @@ export async function createNotification(userId, {
         );
       }
     }
+
+    return { sent, attempted: subscriptionResult.rows.length };
   } catch (error) {
     console.error('[notificationService] push delivery failed:', error.message);
+    return { sent: 0, attempted: 0 };
   }
-
-  return notification;
 }
 
 /**

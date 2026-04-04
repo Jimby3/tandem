@@ -233,6 +233,24 @@ export async function getAllActivities(userId, filters = {}) {
 }
 
 /**
+ * Digest feed: recently created ideas visible to this user.
+ * @param {number} userId
+ * @returns {Promise<Array<{id:number,title:string}>>}
+ */
+export async function getNewIdeaDigestItems(userId) {
+  const result = await pool.query(
+    `SELECT id, title
+     FROM activities
+     WHERE status = 'ReadyForScoring'
+       AND (privacy = 'Shared' OR created_by_user_id = $1)
+     ORDER BY created_at DESC
+     LIMIT 10`,
+    [userId]
+  );
+  return result.rows;
+}
+
+/**
  * Update an activity.
  * Shared activities: any user can edit.
  * Private activities: only creator can edit.

@@ -19,6 +19,7 @@ const digestService = await import('../../src/services/digestService.js');
 
 describe('digestService daily digest behavior', () => {
   beforeEach(() => {
+    digestService.__resetDigestStateForTests();
     mockQuery.mockReset();
     mockCreateNotification.mockReset();
     mockSendImmediatePushToUser.mockReset();

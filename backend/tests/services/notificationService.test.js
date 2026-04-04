@@ -62,19 +62,13 @@ describe('notificationService dedupe behavior', () => {
         }],
       })
       .mockResolvedValueOnce({
-        rows: [],
-      })
-      .mockResolvedValueOnce({
         rows: [{
           id: 15,
           user_id: 1,
           type: 'schedule_proposed',
           related_schedule_id: 41,
           is_read: false,
-        }],
-      })
-      .mockResolvedValueOnce({
-        rows: [],
+        }]
       });
 
     const first = await createNotification(1, {

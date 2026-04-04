@@ -7,6 +7,7 @@ import session from 'express-session';
 import { config } from './config/env.js';
 import { initSocketIO } from './config/socketio.js';
 import { autoCompleteSchedules, expireOldProposals } from './services/scheduleService.js';
+import { runDailyDigest } from './services/digestService.js';
 import authRouter from './routes/auth.js';
 import activitiesRouter from './routes/activities.js';
 import scoresRouter from './routes/scores.js';
@@ -114,6 +115,20 @@ setInterval(async () => {
     }
   } catch (err) {
     console.error('[cron] Proposal expiration error:', err.message);
+  }
+}, 60000);
+
+// ── Daily digest cron (checks every 60 seconds) ────────────────────────────────
+
+setInterval(async () => {
+  try {
+    const { count } = await runDailyDigest();
+    if (count > 0) {
+      console.log(`[cron] Sent ${count} daily digests`);
+      io.emit('dailyDigestSent', { count });
+    }
+  } catch (err) {
+    console.error('[cron] Daily digest error:', err.message);
   }
 }, 60000);
 

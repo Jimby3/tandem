@@ -110,6 +110,20 @@ describe('scheduleService calendar lifecycle behaviors', () => {
         expect.stringContaining('SET proposer_calendar_event_id = $1'),
         ['evt-proposer', 'evt-partner', 55]
       );
+      expect(mockCreateNotification).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          type: 'schedule_confirmed',
+          relatedActivityId: 99,
+          relatedScheduleId: 55,
+        })
+      );
+      expect(mockSendImmediatePush).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          type: 'schedule_confirmed',
+        })
+      );
     });
 
     test('does not re-create events when already synced ids exist', async () => {
@@ -135,6 +149,14 @@ describe('scheduleService calendar lifecycle behaviors', () => {
       const result = await scheduleService.confirmSchedule(12, 2);
       expect(result.status).toBe('Confirmed');
       expect(mockCreateCalendarEvent).not.toHaveBeenCalled();
+      expect(mockCreateNotification).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          type: 'schedule_confirmed',
+          relatedActivityId: 50,
+          relatedScheduleId: 12,
+        })
+      );
     });
   });
 
@@ -209,6 +231,7 @@ describe('scheduleService calendar lifecycle behaviors', () => {
             },
           ],
         }) // insert schedule
+        .mockResolvedValueOnce({ rows: [{ id: 2 }] }) // partner lookup
         .mockResolvedValueOnce(undefined); // COMMIT
 
       await scheduleService.proposeSchedule(9, proposedTime, 1);
@@ -232,6 +255,7 @@ describe('scheduleService calendar lifecycle behaviors', () => {
             },
           ],
         }) // insert schedule
+        .mockResolvedValueOnce({ rows: [{ id: 2 }] }) // partner lookup
         .mockResolvedValueOnce(undefined); // COMMIT
 
       await scheduleService.proposeSchedule(9, proposedTime, 1);

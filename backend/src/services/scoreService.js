@@ -137,6 +137,35 @@ export async function getReadyToScoreActivities(userId) {
 }
 
 /**
+ * Find activities created by the requesting user that are still awaiting partner scoring.
+ * @param {number} userId
+ * @returns {Array}
+ */
+export async function getSentPendingActivities(userId) {
+  const result = await pool.query(
+    `SELECT
+       a.*,
+       COALESCE(
+         json_agg(t.name ORDER BY t.name) FILTER (WHERE t.id IS NOT NULL),
+         '[]'
+       ) AS tags
+     FROM activities a
+     LEFT JOIN activity_tags at ON at.activity_id = a.id
+     LEFT JOIN tags t ON t.id = at.tag_id
+     WHERE a.status = 'ReadyForScoring'
+       AND a.created_by_user_id = $1
+       AND EXISTS (
+         SELECT 1 FROM activity_scores s
+         WHERE s.activity_id = a.id AND s.user_id = $1
+       )
+     GROUP BY a.id
+     ORDER BY a.created_at DESC`,
+    [userId]
+  );
+  return result.rows;
+}
+
+/**
  * Get the requesting user's score for a single activity, or null if not scored.
  *
  * @param {number} activityId
@@ -149,4 +178,25 @@ export async function getUserScore(activityId, userId) {
     [activityId, userId]
   );
   return result.rows[0] || null;
+}
+
+/**
+ * Digest feed: activities awaiting this user's score.
+ * @param {number} userId
+ * @returns {Promise<Array<{id:number,title:string}>>}
+ */
+export async function getPendingScoringDigestItems(userId) {
+  const result = await pool.query(
+    `SELECT a.id, a.title
+     FROM activities a
+     WHERE a.status = 'ReadyForScoring'
+       AND NOT EXISTS (
+         SELECT 1
+         FROM activity_scores s
+         WHERE s.activity_id = a.id AND s.user_id = $1
+       )
+     ORDER BY a.created_at DESC`,
+    [userId]
+  );
+  return result.rows;
 }

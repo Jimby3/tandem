@@ -29,4 +29,7 @@ export const config = {
     vapidPrivateKey: process.env.PUSH_VAPID_PRIVATE_KEY || '',
     vapidContact: process.env.PUSH_VAPID_CONTACT || 'mailto:admin@example.com',
   },
+  notifications: {
+    digestHour: Number.parseInt(process.env.NOTIFICATION_DIGEST_LOCAL_HOUR || '8', 10),
+  },
 };
