@@ -50,10 +50,10 @@ Requirements for completing the scheduling, calendar, and notification milestone
 
 ### Export & Backup
 
-- [ ] **EXPORT-01**: User can export all activities as JSON from settings
-- [ ] **EXPORT-02**: User can export all remember entries as JSON from settings
-- [ ] **EXPORT-03**: Export includes complete activity history with dates
-- [ ] **EXPORT-04**: One-click restore capability from exported JSON
+- [x] **EXPORT-01**: User can export all activities as JSON from settings
+- [x] **EXPORT-02**: User can export all remember entries as JSON from settings
+- [x] **EXPORT-03**: Export includes complete activity history with dates
+- [x] **EXPORT-04**: One-click restore capability from exported JSON
 
 ### Testing
 
@@ -158,10 +158,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | COUNT-02 | Phase 2 | Pending |
 | COUNT-03 | Phase 2 | Pending |
 | COUNT-04 | Phase 2 | Pending |
-| EXPORT-01 | Phase 6 | Pending |
-| EXPORT-02 | Phase 6 | Pending |
-| EXPORT-03 | Phase 6 | Pending |
-| EXPORT-04 | Phase 6 | Pending |
+| EXPORT-01 | Phase 6 | Complete |
+| EXPORT-02 | Phase 6 | Complete |
+| EXPORT-03 | Phase 6 | Complete |
+| EXPORT-04 | Phase 6 | Complete |
 | TEST-01 | Phase 7 | Pending |
 | TEST-02 | Phase 7 | Pending |
 | TEST-03 | Phase 7 | Pending |
