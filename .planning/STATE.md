@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: verifying
-stopped_at: Phase 5 UI-SPEC approved
-last_updated: "2026-04-04T01:44:54.808Z"
-last_activity: 2026-04-03
+status: executing
+stopped_at: Completed 05-01-PLAN.md
+last_updated: "2026-04-04T02:07:11.387Z"
+last_activity: 2026-04-04
 progress:
   total_phases: 7
   completed_phases: 4
-  total_plans: 7
-  completed_plans: 7
+  total_plans: 10
+  completed_plans: 8
   percent: 20
 ---
 
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-31)
 
 **Core value:** Quickly agree on activities to do together without the "what do you want to do?" loop that kills spontaneity.
-**Current focus:** Phase 01 — calendar-integration-foundation
+**Current focus:** Phase 05 — notification-system
 
 ## Current Position
 
-Phase: 4 of 7 (Auto-Completion & Lifecycle)
-Plan: 2 of 2
-Status: Phase complete — ready for verification
-Last activity: 2026-04-03
+Phase: 05 (notification-system) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
+Last activity: 2026-04-04
 
 Progress: [██░░░░░░░░] 20%
 
@@ -56,6 +56,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 04 P02 | 10m | 3 tasks | 8 files |
 | Phase 04 P03 | 2m | 3 tasks | 3 files |
 | Phase 04 P04 | 218s | 3 tasks | 5 files |
+| Phase 05 P01 | 4m 40s | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -78,6 +79,8 @@ Recent decisions affecting current work:
 - [Phase 04]: Persist backend manual-done rejection payload in schedule.error for before-start UX messaging.
 - [Phase 04]: Reused one ConfirmedSchedulesPanel in both WeView and Requests for consistent done UX.
 - [Phase 04]: Surfaced backend before-start rejection text inline and via notifications in confirmed schedule management UI.
+- [Phase 05]: Use DB partial unique dedupe key plus ON CONFLICT upsert for active notification rows.
+- [Phase 05]: Treat push as best-effort transport; classify failures and never throw through notification callers.
 
 ### Pending Todos
 
@@ -103,6 +106,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-04T01:44:54.805Z
-Stopped at: Phase 5 UI-SPEC approved
-Resume file: .planning/phases/05-notification-system/05-UI-SPEC.md
+Last session: 2026-04-04T02:07:11.385Z
+Stopped at: Completed 05-01-PLAN.md
+Resume file: None

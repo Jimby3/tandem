@@ -53,7 +53,7 @@ Plans:
 **UI hint**: yes
 
 Plans:
-- [ ] 05-01-PLAN.md — Build backend push/subscription + dedupe/non-blocking notification foundation
+- [x] 05-01-PLAN.md — Build backend push/subscription + dedupe/non-blocking notification foundation
 - [ ] 05-02-PLAN.md — Integrate immediate schedule notifications and timezone-aware daily digest pipeline
 - [ ] 05-03-PLAN.md — Implement PWA push handlers, settings opt-in flow, and Requests fallback UX
 
