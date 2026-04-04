@@ -107,7 +107,7 @@ Plans:
 - [x] 05-01-PLAN.md — Build backend push/subscription + dedupe/non-blocking notification foundation
 - [x] 05-02-PLAN.md — Integrate immediate schedule notifications and timezone-aware daily digest pipeline
 - [x] 05-03-PLAN.md — Implement PWA push handlers, settings opt-in flow, and Requests fallback UX
-- [ ] 05-04-PLAN.md — Close diagnosed push enable blocker (VAPID config contract + actionable missing-config UX)
+- [x] 05-04-PLAN.md — Close diagnosed push enable blocker (VAPID config contract + actionable missing-config UX)
 
 ### Phase 6: Export & Backup
 **Goal**: Users can export all data and restore from backup
