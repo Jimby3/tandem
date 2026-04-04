@@ -124,7 +124,7 @@ Plans:
 Plans:
 - [x] 06-01-PLAN.md — Create Wave 0 RED fixtures and export/restore contract tests for backend + Settings UI
 - [x] 06-02-PLAN.md — Implement authenticated backend backup export/restore API with canonical envelope and transactional restore
-- [ ] 06-03-PLAN.md — Wire Settings backup download/upload UX to backend endpoints with passing regression tests
+- [x] 06-03-PLAN.md — Wire Settings backup download/upload UX to backend endpoints with passing regression tests
 
 ### Phase 7: Testing & PWA
 **Goal**: Comprehensive test coverage and offline-first PWA capabilities
