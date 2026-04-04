@@ -49,11 +49,13 @@ Plans:
   5. Either partner can cancel a scheduled activity (returns to "Ready to Schedule")
   6. Home page displays countdown timer showing time remaining until next scheduled activity
   7. Schedule proposal expires automatically when proposed time passes without acceptance
-**Plans**: TBD
+**Plans**: 3 plans
 **UI hint**: yes
 
 Plans:
-- TBD
+- [ ] 05-01-PLAN.md — Build backend push/subscription + dedupe/non-blocking notification foundation
+- [ ] 05-02-PLAN.md — Integrate immediate schedule notifications and timezone-aware daily digest pipeline
+- [ ] 05-03-PLAN.md — Implement PWA push handlers, settings opt-in flow, and Requests fallback UX
 
 ### Phase 3: Calendar Sync & Conflicts
 **Goal**: Scheduled activities sync bidirectionally with Google Calendar and warn of conflicts
