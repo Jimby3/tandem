@@ -37,7 +37,7 @@ function renderPage(preloadedState) {
   );
 }
 
-describe('RequestsPage confirmed schedules visibility', () => {
+describe('RequestsPage request flow', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
@@ -52,7 +52,7 @@ describe('RequestsPage confirmed schedules visibility', () => {
     });
   });
 
-  test('includes confirmed schedules access path beyond pending proposals', async () => {
+  test('does not render confirmed schedules panel on requests page', async () => {
     renderPage({
       schedule: {
         items: [
@@ -87,9 +87,76 @@ describe('RequestsPage confirmed schedules visibility', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText(/Confirmed Schedules/i)).toBeTruthy();
-      expect(screen.getByText(/Started Escape Room/i)).toBeTruthy();
-      expect(screen.getByRole('button', { name: /mark done/i })).toBeTruthy();
+      expect(screen.queryByText(/Confirmed Schedules/i)).toBeNull();
+      expect(screen.queryByText(/Started Escape Room/i)).toBeNull();
+      expect(screen.queryByRole('button', { name: /mark done/i })).toBeNull();
+    });
+  });
+
+  test('renders notification fallback queue items and fallback empty state copy', async () => {
+    api.get.mockImplementation((url) => {
+      if (url === '/scores/ready') {
+        return Promise.resolve({ data: { activities: [] } });
+      }
+      if (url === '/scores/sent-pending') {
+        return Promise.resolve({ data: { activities: [] } });
+      }
+      if (url === '/schedule/pending') {
+        return Promise.resolve({
+          data: [
+            {
+              id: 71,
+              activity_title: 'Fallback Dinner Plan',
+              proposed_time: new Date(Date.now() + 3600 * 1000).toISOString(),
+              push_status: 'failed',
+            },
+          ],
+        });
+      }
+      if (url === '/schedule/sent-pending') {
+        return Promise.resolve({ data: [] });
+      }
+      if (url === '/deletion-requests/pending' || url === '/deletion-requests/sent-pending') {
+        return Promise.resolve({ data: [] });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    renderPage({
+      schedule: {
+        items: [],
+        pending: [],
+        sentPending: [],
+        next: null,
+        lastAutoCompletedScheduleId: null,
+        loading: false,
+        error: null,
+      },
+      scores: {
+        readyToScore: [],
+        sentPending: [],
+        byActivity: {},
+        loading: false,
+        error: null,
+      },
+      deletionRequests: {
+        items: [],
+        sentItems: [],
+        loading: false,
+        error: null,
+      },
+      notifications: { items: [] },
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(/fallback dinner plan/i)).not.toBeNull();
+      expect(screen.queryByText(/No pending notifications/i)).not.toBeNull();
+      expect(
+        screen.queryByText(/New schedule updates and requests will appear here automatically/i)
+      ).not.toBeNull();
+      expect(
+        screen.queryByText(/Push delivery failed\. Open Requests to respond in-app and continue\./i)
+      ).not.toBeNull();
     });
   });
 });
