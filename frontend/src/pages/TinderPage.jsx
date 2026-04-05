@@ -44,7 +44,7 @@ export default function TinderPage() {
       <div className="mx-auto w-full max-w-2xl px-4 pt-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-100">Right Now Mode</h1>
+            <h1 className="text-2xl font-bold text-gray-100">Decide</h1>
             <p className="mt-1 text-sm text-gray-400">Swipe to decide what to do</p>
           </div>
           {phase !== 'idle' && (

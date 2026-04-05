@@ -194,6 +194,7 @@ const tinderSlice = createSlice({
     builder.addCase(joinTinderSession.fulfilled, (state, action) => {
       state.loading = false;
       state.session = action.payload.session;
+      state.sessionType = action.payload.session.session_type || 'activity';
       state.phase = 'swiping';
       state.currentIndex = 0;
     });

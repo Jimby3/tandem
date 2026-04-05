@@ -198,7 +198,7 @@ export async function castVote(sessionId, activityId, userId, vote) {
   const updateResult = await pool.query(
     `UPDATE tinder_session_activities
      SET ${voteColumn} = $1
-     WHERE session_id = $2 AND activity_id = $3
+     WHERE session_id = $2 AND COALESCE(activity_id, watch_item_id) = $3
      RETURNING *`,
     [vote, sessionId, activityId]
   );
@@ -278,7 +278,7 @@ export async function submitFinalScore(sessionId, activityId, score) {
   const result = await pool.query(
     `UPDATE tinder_session_activities
      SET final_score = COALESCE(final_score, 0) + $1
-     WHERE session_id = $2 AND activity_id = $3
+     WHERE session_id = $2 AND COALESCE(activity_id, watch_item_id) = $3
      RETURNING *`,
     [score, sessionId, activityId]
   );
