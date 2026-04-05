@@ -11,7 +11,7 @@ import { castTinderVote, nextCard, resetTinder, cancelTinderSession, doneSwiping
 
 export default function TinderPage() {
   const dispatch = useDispatch();
-  const { session, phase, currentIndex } = useSelector((state) => state.tinder);
+  const { session, phase, currentIndex, sessionType } = useSelector((state) => state.tinder);
   const doneDispatched = useRef(false);
 
   const activities = session?.activities || [];
@@ -72,7 +72,7 @@ export default function TinderPage() {
             <div className="text-sm text-gray-500">
               {currentIndex + 1} / {activities.length}
             </div>
-            <SwipeCard activity={currentActivity} onVote={handleVote} />
+            <SwipeCard activity={currentActivity} sessionType={sessionType} onVote={handleVote} />
           </div>
         )}
 
