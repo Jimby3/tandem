@@ -14,4 +14,9 @@
 - [x] Activity form cannot submit "out" as location value after recent form changes *(2026-03-31)*
 - [x] User can still join their own session — should be blocked, with a "waiting for partner" screen instead *(2026-03-31)*
 - [x] Tinder sessions are unreliable — partner can join but flow is janky and doesn't follow the spec *(2026-03-31)*
-- [ ] Proposed schedule view shows only confirm/decline with no schedule details *(2026-04-03)*
+- [x] Proposed schedule view shows only confirm/decline with no schedule details *(2026-04-03)*
+- [ ] Activity creation errors are hidden until the user exits or fixes inputs *(2026-04-04)*
+- [ ] Schedule date/time picker overflows off-screen in the activity scheduling flow *(2026-04-04)*
+- [ ] Hours input field is too narrow to clearly display entered values *(2026-04-04)*
+- [ ] Scheduling at a selected time can save at the wrong time due to timezone handling *(2026-04-04)*
+- [ ] New activity form incorrectly pre-fills with data from the previously created activity *(2026-04-04)*

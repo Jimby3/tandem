@@ -20,6 +20,15 @@ export const submitScore = createAsyncThunk('scores/submit', async ({ activityId
   }
 });
 
+export const fetchSentPendingScores = createAsyncThunk('scores/fetchSentPending', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/scores/sent-pending');
+    return res.data.activities;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.error || 'Failed to fetch');
+  }
+});
+
 export const fetchActivityScores = createAsyncThunk('scores/fetchForActivity', async (activityId, { rejectWithValue }) => {
   try {
     const res = await api.get(`/scores/activity/${activityId}`);
@@ -29,8 +38,20 @@ export const fetchActivityScores = createAsyncThunk('scores/fetchForActivity', a
   }
 });
 
+export const fetchMyScore = createAsyncThunk('scores/fetchMyScore', async (activityId, { rejectWithValue }) => {
+  try {
+    const res = await api.get(`/scores/activity/${activityId}`);
+    const ownScore = Array.isArray(res.data?.scores) ? res.data.scores[0] : null;
+    return { activityId, score: ownScore?.score ?? null };
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.error || 'Failed to fetch score');
+  }
+});
+
 const initialState = {
   readyToScore: [],
+  sentPending: [],
+  myScores: {},
   loading: false,
   error: null,
 };
@@ -49,9 +70,18 @@ const scoresSlice = createSlice({
       state.loading = false;
       state.error = action.payload;
     });
+    builder.addCase(fetchSentPendingScores.fulfilled, (state, action) => {
+      state.sentPending = action.payload;
+    });
+    builder.addCase(fetchMyScore.fulfilled, (state, action) => {
+      state.myScores[action.payload.activityId] = action.payload.score;
+    });
     builder.addCase(submitScore.fulfilled, (state, action) => {
       // Remove from readyToScore after scoring
       state.readyToScore = state.readyToScore.filter((a) => a.id !== action.payload.activity.id);
+      if (action.payload?.score?.activity_id && typeof action.payload?.score?.score === 'number') {
+        state.myScores[action.payload.score.activity_id] = action.payload.score.score;
+      }
     });
   },
 });

@@ -113,6 +113,11 @@ export async function createActivity(activityData, userId) {
     return activity;
   } catch (err) {
     await client.query('ROLLBACK');
+    if (err?.code === '23503' && err?.constraint === 'activities_created_by_user_id_fkey') {
+      const authErr = new Error('Session user no longer exists. Please sign in again.');
+      authErr.statusCode = 401;
+      throw authErr;
+    }
     throw err;
   } finally {
     client.release();

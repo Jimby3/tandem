@@ -48,6 +48,22 @@ export async function getPendingForOwner(userId) {
 }
 
 /**
+ * Get pending deletion requests created by the current user.
+ */
+export async function getSentPendingByRequester(userId) {
+  const result = await pool.query(
+    `SELECT dr.*, a.title AS activity_title
+     FROM deletion_requests dr
+     JOIN activities a ON a.id = dr.activity_id
+     WHERE dr.requested_by_user_id = $1
+       AND dr.status = 'pending'
+     ORDER BY dr.created_at DESC`,
+    [userId]
+  );
+  return result.rows;
+}
+
+/**
  * Approve a deletion request — deletes the activity.
  */
 export async function approveDeletionRequest(requestId, userId) {
@@ -102,6 +118,41 @@ export async function rejectDeletionRequest(requestId, userId) {
 
   const result = await pool.query(
     `UPDATE deletion_requests SET status = 'rejected' WHERE id = $1 RETURNING *`,
+    [requestId]
+  );
+  return result.rows[0];
+}
+
+/**
+ * Cancel a pending deletion request created by the current user.
+ */
+export async function cancelDeletionRequest(requestId, userId) {
+  const reqResult = await pool.query(
+    `SELECT * FROM deletion_requests WHERE id = $1`,
+    [requestId]
+  );
+  if (reqResult.rows.length === 0) {
+    const err = new Error('Request not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  const req = reqResult.rows[0];
+  if (req.requested_by_user_id !== userId) {
+    const err = new Error('Only the requester can cancel this request');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (req.status !== 'pending') {
+    const err = new Error('Only pending requests can be cancelled');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const result = await pool.query(
+    `UPDATE deletion_requests
+     SET status = 'cancelled'
+     WHERE id = $1
+     RETURNING *`,
     [requestId]
   );
   return result.rows[0];

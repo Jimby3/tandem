@@ -6,9 +6,9 @@ export default function LoadingSpinner({ size = 'md' }) {
   };
 
   return (
-    <div className="flex items-center justify-center p-4">
+    <div className="flex items-center justify-center py-6">
       <div
-        className={`${sizes[size]} animate-spin rounded-full border-2 border-gray-600 border-t-indigo-500`}
+        className={`${sizes[size]} animate-spin rounded-full border-2 border-slate-700 border-t-emerald-400`}
       />
     </div>
   );

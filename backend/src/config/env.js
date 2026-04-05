@@ -18,7 +18,7 @@ export const config = {
   google: {
     clientId: process.env.GOOGLE_CALENDAR_CLIENT_ID || '',
     clientSecret: process.env.GOOGLE_CALENDAR_CLIENT_SECRET || '',
-    redirectUrl: process.env.GOOGLE_CALENDAR_REDIRECT_URL || 'http://localhost:5000/auth/google/callback',
+    redirectUrl: process.env.GOOGLE_CALENDAR_REDIRECT_URL || 'http://localhost:5000/api/calendar/callback',
     tokenEncryptionKey: process.env.GOOGLE_TOKEN_ENCRYPTION_KEY || '',
   },
   schedule: {
@@ -31,5 +31,11 @@ export const config = {
   },
   notifications: {
     digestHour: Number.parseInt(process.env.NOTIFICATION_DIGEST_LOCAL_HOUR || '8', 10),
+  },
+  autoBackup: {
+    enabled: (process.env.AUTO_BACKUP_ENABLED || 'true').toLowerCase() !== 'false',
+    intervalMinutes: Number.parseInt(process.env.AUTO_BACKUP_INTERVAL_MINUTES || '60', 10),
+    retentionFiles: Number.parseInt(process.env.AUTO_BACKUP_RETENTION_FILES || '168', 10),
+    dockerContainer: (process.env.AUTO_BACKUP_DOCKER_CONTAINER || 'tandem_db').trim(),
   },
 };

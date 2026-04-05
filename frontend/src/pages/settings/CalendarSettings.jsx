@@ -102,24 +102,24 @@ export default function CalendarSettings() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-4">
+    <div className="page-shell max-w-2xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-white">Calendar Settings</h1>
-        <p className="mt-1 text-sm text-gray-400">
+        <p className="mt-1 text-sm text-slate-400">
           Connect your Google Calendar to sync Tandem activities
         </p>
       </div>
 
       {/* Status Messages */}
       {success && (
-        <div className="rounded-lg border border-green-900 bg-green-950 p-4">
+        <div className="rounded-xl border border-emerald-400/30 bg-emerald-950/45 p-4">
           <p className="text-sm text-green-300">{success}</p>
         </div>
       )}
       
       {error && (
-        <div className="rounded-lg border border-red-900 bg-red-950 p-4">
-          <p className="text-sm text-red-400">{error}</p>
+        <div className="rounded-xl border border-red-400/30 bg-red-950/45 p-4">
+          <p className="text-sm text-red-300">{error}</p>
         </div>
       )}
 
@@ -133,16 +133,16 @@ export default function CalendarSettings() {
       <div className="space-y-3">
         <h2 className="text-lg font-semibold text-white">Timezone Settings</h2>
         
-        <div className="rounded-lg border border-gray-700 bg-gray-800 p-4 space-y-4">
+        <div className="rounded-xl border border-white/10 bg-slate-900/70 p-4 space-y-4">
           <div>
-            <label htmlFor="timezone" className="block text-sm font-medium text-gray-300 mb-2">
+            <label htmlFor="timezone" className="mb-2 block text-sm font-medium text-slate-300">
               Calendar Timezone
             </label>
             <select
               id="timezone"
               value={selectedTimezone}
               onChange={(e) => setSelectedTimezone(e.target.value)}
-              className="w-full rounded-lg border border-gray-600 bg-gray-700 px-3 py-2 text-white focus:border-indigo-500 focus:outline-none"
+              className="field-select"
             >
               <option value="">Select timezone...</option>
               {COMMON_TIMEZONES.map(tz => (
@@ -151,7 +151,7 @@ export default function CalendarSettings() {
                 </option>
               ))}
             </select>
-            <p className="mt-2 text-xs text-gray-400">
+            <p className="mt-2 text-xs text-slate-400">
               Calendar events will be created in this timezone
               {currentTimezone && currentTimezone !== selectedTimezone && (
                 <span className="ml-1 text-yellow-400">(unsaved changes)</span>
@@ -162,7 +162,7 @@ export default function CalendarSettings() {
           <button
             onClick={handleUpdateTimezone}
             disabled={updatingTimezone || !selectedTimezone || selectedTimezone === currentTimezone}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-primary w-full"
           >
             {updatingTimezone ? 'Updating...' : 'Update Timezone'}
           </button>
@@ -173,22 +173,22 @@ export default function CalendarSettings() {
       <div className="space-y-3">
         <h2 className="text-lg font-semibold text-white">Manage Connection</h2>
         
-        <div className="rounded-lg border border-gray-700 bg-gray-800 p-4 space-y-4">
+        <div className="rounded-xl border border-white/10 bg-slate-900/70 p-4 space-y-4">
           <div>
-            <h3 className="text-sm font-medium text-gray-300 mb-2">Connect Calendar</h3>
+            <h3 className="mb-2 text-sm font-medium text-slate-300">Connect Calendar</h3>
             <CalendarConnectButton onConnect={handleConnect} />
           </div>
 
-          <div className="border-t border-gray-700 pt-4">
-            <h3 className="text-sm font-medium text-gray-300 mb-2">Disconnect Calendar</h3>
+          <div className="border-t border-white/10 pt-4">
+            <h3 className="mb-2 text-sm font-medium text-slate-300">Disconnect Calendar</h3>
             <button
               onClick={handleDisconnect}
               disabled={disconnecting}
-              className="w-full rounded-lg border border-red-800 bg-red-950 px-4 py-2 text-red-300 hover:bg-red-900 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-danger w-full"
             >
               {disconnecting ? 'Disconnecting...' : 'Disconnect Google Calendar'}
             </button>
-            <p className="mt-2 text-xs text-gray-500">
+            <p className="mt-2 text-xs text-slate-500">
               This will remove Tandem's access to your Google Calendar
             </p>
           </div>
@@ -196,9 +196,9 @@ export default function CalendarSettings() {
       </div>
 
       {/* Information */}
-      <div className="rounded-lg border border-blue-900 bg-blue-950 p-4">
-        <h3 className="text-sm font-semibold text-blue-300 mb-2">What happens when you connect?</h3>
-        <ul className="space-y-1 text-xs text-blue-200">
+      <div className="rounded-xl border border-cyan-400/25 bg-cyan-950/35 p-4">
+        <h3 className="mb-2 text-sm font-semibold text-cyan-200">What happens when you connect?</h3>
+        <ul className="space-y-1 text-xs text-cyan-100/90">
           <li>• Tandem can create calendar events for scheduled activities</li>
           <li>• Events are synced to your Google Calendar automatically</li>
           <li>• You can view and manage events in Google Calendar</li>

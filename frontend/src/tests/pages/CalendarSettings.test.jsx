@@ -1,6 +1,6 @@
 // frontend/src/tests/pages/CalendarSettings.test.jsx
 import { describe, test, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import CalendarSettings from '../../pages/settings/CalendarSettings';
 import * as calendarApi from '../../api/calendar';
 
@@ -20,6 +20,13 @@ vi.mock('../../components/Calendar/CalendarStatus', () => ({
   ),
 }));
 
+beforeEach(() => {
+  cleanup();
+  if (typeof window !== 'undefined' && typeof window.confirm !== 'function') {
+    window.confirm = () => true;
+  }
+});
+
 describe('CalendarSettings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -29,20 +36,20 @@ describe('CalendarSettings', () => {
   test('should render page title and description', () => {
     render(<CalendarSettings />);
     
-    expect(screen.getByText('Calendar Settings')).toBeInTheDocument();
-    expect(screen.getByText(/Connect your Google Calendar/i)).toBeInTheDocument();
+    expect(screen.queryByText('Calendar Settings')).not.toBeNull();
+    expect(screen.queryByText(/Connect your Google Calendar/i)).not.toBeNull();
   });
 
   test('should render CalendarStatus component', () => {
     render(<CalendarSettings />);
     
-    expect(screen.getByTestId('calendar-status')).toBeInTheDocument();
+    expect(screen.queryByTestId('calendar-status')).not.toBeNull();
   });
 
   test('should render CalendarConnectButton component', () => {
     render(<CalendarSettings />);
     
-    expect(screen.getByText('Connect Google Calendar')).toBeInTheDocument();
+    expect(screen.queryByText('Connect Google Calendar')).not.toBeNull();
   });
 
   test('should load and display timezone selector', async () => {
@@ -55,7 +62,7 @@ describe('CalendarSettings', () => {
 
     await waitFor(() => {
       const select = screen.getByLabelText(/Calendar Timezone/i);
-      expect(select).toBeInTheDocument();
+      expect(select).not.toBeNull();
     });
   });
 
@@ -110,7 +117,7 @@ describe('CalendarSettings', () => {
     fireEvent.click(disconnectButton);
 
     await waitFor(() => {
-      expect(screen.getByText(/Calendar disconnected successfully/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Calendar disconnected successfully/i)).not.toBeNull();
     });
   });
 
@@ -126,7 +133,7 @@ describe('CalendarSettings', () => {
     fireEvent.click(disconnectButton);
 
     await waitFor(() => {
-      expect(screen.getByText(/Failed to disconnect/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Failed to disconnect/i)).not.toBeNull();
     });
   });
 
@@ -137,14 +144,14 @@ describe('CalendarSettings', () => {
     render(<CalendarSettings />);
     
     // Initial status shows refresh: 0
-    expect(screen.getByText(/refresh: 0/i)).toBeInTheDocument();
+    expect(screen.queryByText(/refresh: 0/i)).not.toBeNull();
 
     const disconnectButton = screen.getByText(/Disconnect Google Calendar/i);
     fireEvent.click(disconnectButton);
 
     // After disconnect, refresh trigger should increment
     await waitFor(() => {
-      expect(screen.getByText(/refresh: 1/i)).toBeInTheDocument();
+      expect(screen.queryByText(/refresh: 1/i)).not.toBeNull();
     });
   });
 
@@ -159,7 +166,7 @@ describe('CalendarSettings', () => {
 
     await waitFor(() => {
       const select = screen.getByLabelText(/Calendar Timezone/i);
-      expect(select).toBeInTheDocument();
+      expect(select).not.toBeNull();
     });
 
     const select = screen.getByLabelText(/Calendar Timezone/i);
@@ -170,14 +177,14 @@ describe('CalendarSettings', () => {
 
     await waitFor(() => {
       expect(calendarApi.updateTimezone).toHaveBeenCalledWith('Asia/Tokyo');
-      expect(screen.getByText(/Timezone updated successfully/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Timezone updated successfully/i)).not.toBeNull();
     });
   });
 
   test('should render informational section', () => {
     render(<CalendarSettings />);
     
-    expect(screen.getByText(/What happens when you connect?/i)).toBeInTheDocument();
-    expect(screen.getByText(/Tandem can create calendar events/i)).toBeInTheDocument();
+    expect(screen.queryByText(/What happens when you connect?/i)).not.toBeNull();
+    expect(screen.queryByText(/Tandem can create calendar events/i)).not.toBeNull();
   });
 });

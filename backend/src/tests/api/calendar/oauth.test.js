@@ -1,12 +1,14 @@
-// backend/src/tests/api/calendar/oauth.test.js
-import { jest } from '@jest/globals';
+import { describe, test, expect, beforeEach, jest } from '@jest/globals';
+import crypto from 'crypto';
 
-// Mock dependencies
 const mockGetAuthUrl = jest.fn();
 const mockHandleOAuthCallback = jest.fn();
 const mockDisconnectCalendar = jest.fn();
 const mockCalendarToken = {
   findOne: jest.fn(),
+};
+const mockDb = {
+  query: jest.fn(),
 };
 
 jest.unstable_mockModule('../../../services/calendarService.js', () => ({
@@ -19,124 +21,140 @@ jest.unstable_mockModule('../../../models/CalendarToken.js', () => ({
   default: mockCalendarToken,
 }));
 
+jest.unstable_mockModule('../../../config/database.js', () => ({
+  default: mockDb,
+}));
+
+const oauthModule = await import('../../../api/calendar/oauth.js');
+const router = oauthModule.default;
+const callbackLayer = router.stack.find(
+  (layer) => layer.route?.path === '/callback' && layer.route.methods.get
+);
+const connectLayer = router.stack.find(
+  (layer) => layer.route?.path === '/connect' && layer.route.methods.post
+);
+
+function createMockRes() {
+  return {
+    statusCode: 200,
+    body: null,
+    html: '',
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+    send(payload) {
+      this.html = payload;
+      return this;
+    },
+  };
+}
+
 describe('Calendar OAuth API', () => {
-  describe('CSRF Protection', () => {
-    test('should generate and store CSRF token on connect', () => {
-      // CSRF token generation tested via integration - session-based
-      expect(true).toBe(true); // Placeholder for CSRF flow test
-    });
+  const fixedNow = 1735689600000;
+  const stateSecret = 'test-oauth-secret';
 
-    test('should validate CSRF token on callback', () => {
-      // CSRF validation tested via integration - requires session state
-      expect(true).toBe(true); // Placeholder for CSRF validation test
-    });
+  function createStateToken(userId, timezone = null, issuedAt = fixedNow) {
+    const nonce = 'abcd1234abcd1234abcd1234abcd1234';
+    const tz = typeof timezone === 'string' ? timezone : '';
+    const payload = `${userId}:${nonce}:${issuedAt}:${tz}`;
+    const signature = crypto
+      .createHmac('sha256', stateSecret)
+      .update(payload)
+      .digest('hex');
+    return `${nonce}.${issuedAt}.${signature}`;
+  }
 
-    test('should reject callback with invalid CSRF token', () => {
-      // Mock session with different CSRF token than state
-      // Assert 403 Forbidden response
-      expect(true).toBe(true); // Placeholder
-    });
-
-    test('should clear CSRF token after successful validation', () => {
-      // Verify session.oauthCsrf is deleted after callback
-      expect(true).toBe(true); // Placeholder
-    });
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetAuthUrl.mockReturnValue('https://accounts.google.com/o/oauth2/auth?state=...');
+    mockHandleOAuthCallback.mockResolvedValue({ id: 1 });
+    mockDisconnectCalendar.mockResolvedValue(true);
+    process.env.OAUTH_STATE_SECRET = stateSecret;
+    jest.spyOn(Date, 'now').mockReturnValue(fixedNow);
   });
 
-  describe('POST /api/calendar/connect', () => {
-    test('should return OAuth URL with CSRF token', () => {
-      const userId = 123;
-      const csrfToken = 'test-csrf-12345';
-      mockGetAuthUrl.mockReturnValue('https://accounts.google.com/oauth?state=...');
+  test('connect passes timezone through to service auth URL builder', async () => {
+    const req = {
+      user: { id: 123 },
+      body: { timezone: 'Europe/London' },
+      session: {},
+    };
+    const res = createMockRes();
 
-      // In real implementation, CSRF is generated server-side
-      expect(mockGetAuthUrl).toBeDefined();
-    });
+    const connectHandler = connectLayer.route.stack[1].handle;
+    await connectHandler(req, res);
 
-    test('should store CSRF token in session', () => {
-      // Session storage tested via integration
-      expect(true).toBe(true); // Placeholder
-    });
+    expect(res.statusCode).toBe(200);
+    expect(mockGetAuthUrl).toHaveBeenCalledTimes(1);
+    expect(mockGetAuthUrl.mock.calls[0][0]).toBe(123);
+    expect(mockGetAuthUrl.mock.calls[0][1]).toMatch(/^[a-f0-9]{32}\.[0-9]+\.[a-f0-9]{64}$/);
+    expect(mockGetAuthUrl.mock.calls[0][2]).toBe('Europe/London');
   });
 
-  describe('GET /api/calendar/callback', () => {
-    test('should parse state parameter with userId and CSRF', () => {
-      const state = JSON.stringify({ userId: 456, csrf: 'csrf-token-abc' });
-      const parsed = JSON.parse(state);
+  test('callback rejects malformed state', async () => {
+    const req = {
+      query: { code: 'abc', state: 'not-json' },
+      session: { oauthCsrf: 'csrf', oauthUserId: 1 },
+    };
+    const res = createMockRes();
 
-      expect(parsed.userId).toBe(456);
-      expect(parsed.csrf).toBe('csrf-token-abc');
-    });
+    await callbackLayer.route.stack[0].handle(req, res);
 
-    test('should reject malformed state parameter', () => {
-      const malformedState = 'not-valid-json';
-      
-      expect(() => JSON.parse(malformedState)).toThrow();
-    });
-
-    test('should validate userId matches session', () => {
-      // Session userId validation tested via integration
-      expect(true).toBe(true); // Placeholder
-    });
-
-    test('should capture timezone from query params', async () => {
-      const code = 'auth-code-123';
-      const userId = 789;
-      const timezone = 'Europe/London';
-
-      mockHandleOAuthCallback.mockResolvedValue({ id: 1, userId });
-
-      await mockHandleOAuthCallback(code, userId, timezone);
-
-      expect(mockHandleOAuthCallback).toHaveBeenCalledWith(code, userId, timezone);
-    });
+    expect(res.statusCode).toBe(400);
+    expect(res.html).toContain('Invalid State');
+    expect(mockHandleOAuthCallback).not.toHaveBeenCalled();
   });
 
-  describe('GET /api/calendar/status', () => {
-    test('should return connection status when connected', async () => {
-      const userId = 111;
-      const mockToken = {
-        id: 1,
-        userId,
-        provider: 'google',
-        created_at: new Date('2026-04-01T10:00:00Z'),
-      };
+  test('callback rejects invalid/expired state token', async () => {
+    const req = {
+      query: {
+        code: 'abc',
+        state: JSON.stringify({ userId: 42, csrf: 'invalid-token', timezone: 'Asia/Tokyo' }),
+      },
+    };
+    const res = createMockRes();
 
-      mockCalendarToken.findOne.mockResolvedValue(mockToken);
+    await callbackLayer.route.stack[0].handle(req, res);
 
-      const token = await mockCalendarToken.findOne(userId);
-
-      expect(token).toBeDefined();
-      expect(token.provider).toBe('google');
-      expect(token.created_at).toBeInstanceOf(Date);
-    });
-
-    test('should return null when not connected', async () => {
-      mockCalendarToken.findOne.mockResolvedValue(null);
-
-      const token = await mockCalendarToken.findOne(999);
-
-      expect(token).toBeNull();
-    });
+    expect(res.statusCode).toBe(403);
+    expect(res.html).toContain('OAuth validation failed or expired');
+    expect(mockHandleOAuthCallback).not.toHaveBeenCalled();
   });
 
-  describe('POST /api/calendar/disconnect', () => {
-    test('should call disconnectCalendar service', async () => {
-      const userId = 222;
-      mockDisconnectCalendar.mockResolvedValue(true);
+  test('callback rejects malformed signed token', async () => {
+    const req = {
+      query: {
+        code: 'abc',
+        state: JSON.stringify({ userId: 7, csrf: 'bad.token', timezone: 'Asia/Tokyo' }),
+      },
+    };
+    const res = createMockRes();
 
-      const result = await mockDisconnectCalendar(userId);
+    await callbackLayer.route.stack[0].handle(req, res);
 
-      expect(mockDisconnectCalendar).toHaveBeenCalledWith(userId);
-      expect(result).toBe(true);
-    });
+    expect(res.statusCode).toBe(403);
+    expect(res.html).toContain('Security Validation Failed');
+    expect(mockHandleOAuthCallback).not.toHaveBeenCalled();
+  });
 
-    test('should return false if no connection exists', async () => {
-      mockDisconnectCalendar.mockResolvedValue(false);
+  test('callback accepts valid csrf and forwards timezone', async () => {
+    const signedState = createStateToken(42, 'Asia/Tokyo');
+    const req = {
+      query: {
+        code: 'abc',
+        state: JSON.stringify({ userId: 42, csrf: signedState, timezone: 'Asia/Tokyo' }),
+      },
+    };
+    const res = createMockRes();
 
-      const result = await mockDisconnectCalendar(333);
+    await callbackLayer.route.stack[0].handle(req, res);
 
-      expect(result).toBe(false);
-    });
+    expect(res.statusCode).toBe(200);
+    expect(mockHandleOAuthCallback).toHaveBeenCalledWith('abc', 42, 'Asia/Tokyo');
   });
 });

@@ -1,22 +1,22 @@
 export default function NoteEntry({ entry, onEdit, onDelete }) {
   return (
-    <div className="flex items-start gap-3 rounded-lg bg-gray-800/60 px-3 py-2.5">
+    <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-slate-950/55 px-3 py-2.5">
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-medium text-gray-200 truncate">{entry.key}</span>
+          <span className="truncate text-sm font-medium text-slate-100">{entry.key}</span>
           {entry.category && (
-            <span className="rounded-full bg-indigo-900/60 px-2 py-0.5 text-xs text-indigo-300">
+            <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-200">
               {entry.category}
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-sm text-gray-400 break-words">{entry.value}</p>
+        <p className="mt-0.5 break-words text-sm text-slate-300/80">{entry.value}</p>
       </div>
       <div className="flex shrink-0 gap-1">
         {onEdit && (
           <button
             onClick={() => onEdit(entry)}
-            className="rounded p-1.5 text-gray-500 hover:bg-gray-700 hover:text-gray-300 min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-1.5 text-slate-500 transition hover:bg-slate-700 hover:text-slate-300"
             aria-label="Edit entry"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -27,7 +27,7 @@ export default function NoteEntry({ entry, onEdit, onDelete }) {
         {onDelete && (
           <button
             onClick={() => onDelete(entry.id)}
-            className="rounded p-1.5 text-gray-500 hover:bg-gray-700 hover:text-red-400 min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-1.5 text-slate-500 transition hover:bg-slate-700 hover:text-red-300"
             aria-label="Delete entry"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

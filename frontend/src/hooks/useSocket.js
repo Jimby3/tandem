@@ -28,6 +28,7 @@ import {
   socketDeletionRequested,
   socketDeletionApproved,
   socketDeletionRejected,
+  socketDeletionCancelled,
 } from '../store/slices/deletionRequestsSlice';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || '';
@@ -228,6 +229,10 @@ export default function useSocket(token, userId) {
 
     socket.on('deletionRejected', (request) => {
       dispatch(socketDeletionRejected(request));
+    });
+
+    socket.on('deletionCancelled', (request) => {
+      dispatch(socketDeletionCancelled(request));
     });
 
     return () => {

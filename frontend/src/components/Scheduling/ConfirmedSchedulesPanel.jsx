@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchSchedules, markScheduleDone } from '../../store/slices/scheduleSlice';
 import { addNotification } from '../../store/slices/notificationsSlice';
+import { parseApiTimestamp } from '../../utils/timezone';
 
 function formatScheduleTime(schedule) {
   const value = schedule.scheduled_for || schedule.proposed_time || schedule.scheduled_at;
   if (!value) return 'Time not available';
-  const date = new Date(value);
+  const date = parseApiTimestamp(value);
   return date.toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',
@@ -19,10 +20,10 @@ function formatScheduleTime(schedule) {
 function isStarted(schedule) {
   const value = schedule.scheduled_for || schedule.proposed_time || schedule.scheduled_at;
   if (!value) return false;
-  return new Date(value).getTime() <= Date.now();
+  return parseApiTimestamp(value).getTime() <= Date.now();
 }
 
-export default function ConfirmedSchedulesPanel() {
+export default function ConfirmedSchedulesPanel({ defaultExpanded = true }) {
   const dispatch = useDispatch();
   const schedules = useSelector((state) => state.schedule.items);
   const loading = useSelector((state) => state.schedule.loading);
@@ -30,6 +31,7 @@ export default function ConfirmedSchedulesPanel() {
   const [activeDoneId, setActiveDoneId] = useState(null);
   const [inlineError, setInlineError] = useState(null);
   const fetchedRef = useRef(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   useEffect(() => {
     if (!fetchedRef.current && !loading && schedules.length === 0) {
@@ -43,8 +45,8 @@ export default function ConfirmedSchedulesPanel() {
       schedules
         .filter((s) => String(s.status).toLowerCase() === 'confirmed')
         .sort((a, b) => {
-          const aTs = new Date(a.scheduled_for || a.proposed_time || a.scheduled_at || 0).getTime();
-          const bTs = new Date(b.scheduled_for || b.proposed_time || b.scheduled_at || 0).getTime();
+          const aTs = parseApiTimestamp(a.scheduled_for || a.proposed_time || a.scheduled_at || 0).getTime();
+          const bTs = parseApiTimestamp(b.scheduled_for || b.proposed_time || b.scheduled_at || 0).getTime();
           return aTs - bTs;
         }),
     [schedules]
@@ -65,43 +67,74 @@ export default function ConfirmedSchedulesPanel() {
     }
   };
 
+  const visibleSchedules = expanded ? confirmed : confirmed.slice(0, 2);
+  const hiddenCount = Math.max(confirmed.length - visibleSchedules.length, 0);
+  const nextSchedule = confirmed[0] || null;
+
   return (
-    <section className="rounded-xl bg-gray-900 p-4 space-y-3">
+    <section className="panel space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-gray-200">Confirmed Schedules</h2>
-        <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white">
-          {confirmed.length}
-        </span>
+        <h2 className="text-base font-semibold text-white">Confirmed Schedules</h2>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-200">
+            {confirmed.length}
+          </span>
+          {confirmed.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setExpanded((prev) => !prev)}
+               className="rounded-lg border border-white/10 px-2 py-0.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800/80"
+             >
+               {expanded ? 'Collapse' : 'Manage'}
+            </button>
+          )}
+        </div>
       </div>
 
       {(inlineError || scheduleError) && (
-        <p className="rounded-lg border border-red-900 bg-red-950/30 px-3 py-2 text-sm text-red-300">
+        <p className="rounded-xl border border-red-500/30 bg-red-950/40 px-3 py-2 text-sm text-red-300">
           {inlineError || scheduleError}
         </p>
       )}
 
       {confirmed.length === 0 ? (
-        <p className="rounded-lg bg-gray-950 px-3 py-4 text-center text-sm text-gray-500">
+        <p className="rounded-xl border border-white/10 bg-slate-900/45 px-3 py-4 text-center text-sm text-slate-500">
           No confirmed schedules yet
         </p>
+      ) : !expanded ? (
+        <div className="rounded-xl border border-white/10 bg-slate-900/45 px-3 py-3">
+          <p className="truncate text-sm font-medium text-white">
+            {nextSchedule.activity_title || nextSchedule.title || 'Scheduled Activity'}
+          </p>
+          <p className="text-xs text-slate-400">
+            Next: {formatScheduleTime(nextSchedule)}
+          </p>
+          {hiddenCount > 0 && (
+            <p className="mt-1 text-xs text-slate-500">
+              +{hiddenCount} more schedule{hiddenCount > 1 ? 's' : ''}
+            </p>
+          )}
+        </div>
       ) : (
         <div className="space-y-2">
-          {confirmed.map((schedule) => {
+          {visibleSchedules.map((schedule) => {
             const started = isStarted(schedule);
             const scheduleId = schedule.id;
             const inFlight = activeDoneId === scheduleId;
             return (
-              <article key={scheduleId} className="rounded-lg bg-gray-950 p-3 space-y-2">
+              <article key={scheduleId} className="space-y-2 rounded-xl border border-white/10 bg-slate-900/45 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-medium text-gray-100 truncate">
+                    <p className="truncate font-medium text-white">
                       {schedule.activity_title || schedule.title || 'Scheduled Activity'}
                     </p>
-                    <p className="text-sm text-gray-400">{formatScheduleTime(schedule)}</p>
+                    <p className="text-sm text-slate-400">{formatScheduleTime(schedule)}</p>
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      started ? 'bg-green-900/50 text-green-300' : 'bg-sky-900/50 text-sky-300'
+                      started
+                        ? 'border border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                        : 'border border-emerald-400/40 bg-emerald-500/10 text-emerald-200'
                     }`}
                   >
                     {started ? 'Started' : 'Upcoming'}
@@ -112,16 +145,10 @@ export default function ConfirmedSchedulesPanel() {
                   <button
                     onClick={() => handleMarkDone(scheduleId)}
                     disabled={inFlight}
-                    className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="btn-success"
                   >
                     {inFlight ? 'Marking...' : 'Mark Done'}
                   </button>
-                  <span className="rounded-lg border border-gray-700 px-3 py-1.5 text-xs text-gray-500">
-                    Edit unavailable
-                  </span>
-                  <span className="rounded-lg border border-gray-700 px-3 py-1.5 text-xs text-gray-500">
-                    Cancel unavailable
-                  </span>
                 </div>
               </article>
             );

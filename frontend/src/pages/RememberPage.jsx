@@ -106,14 +106,12 @@ export default function RememberPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 pb-24">
-      <div className="mx-auto max-w-2xl px-4 pt-6 space-y-4">
-        {/* Header */}
+    <div>
+      <div className="page-shell space-y-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-gray-100">Remember</h1>
           <button
             onClick={openAdd}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-600 text-white hover:bg-indigo-500 active:scale-95 transition-transform"
+            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-[0_12px_26px_-16px_rgba(16,185,129,0.85)] transition hover:scale-105 hover:bg-emerald-500 active:scale-95"
             aria-label="Add entry"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -122,9 +120,8 @@ export default function RememberPage() {
           </button>
         </div>
 
-        {/* Search */}
         <div className="relative">
-          <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input
@@ -132,20 +129,17 @@ export default function RememberPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search entries..."
-            className="w-full rounded-xl border border-gray-800 bg-gray-900 py-2.5 pl-10 pr-4 text-sm text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none"
+            className="field-input py-2.5 pl-10 pr-4"
           />
         </div>
 
-        {/* Shared / Private toggle */}
-        <div className="flex rounded-xl bg-gray-900 p-1">
+        <div className="segmented">
           {['shared', 'private'].map((tab) => (
             <button
               key={tab}
               onClick={() => setPrivacyTab(tab)}
-              className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
-                privacyTab === tab
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-gray-400 hover:text-gray-200'
+              className={`segmented-item ${
+                privacyTab === tab ? 'segmented-item-active' : ''
               }`}
             >
               {tab.charAt(0).toUpperCase() + tab.slice(1)}
@@ -153,7 +147,6 @@ export default function RememberPage() {
           ))}
         </div>
 
-        {/* Content */}
         {loading ? (
           <LoadingSpinner />
         ) : (
@@ -166,7 +159,6 @@ export default function RememberPage() {
         )}
       </div>
 
-      {/* Add / Edit modal */}
       <Modal
         open={showAddModal}
         onClose={() => setShowAddModal(false)}
@@ -174,33 +166,33 @@ export default function RememberPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-300">Key</label>
+            <label className="field-label">Key</label>
             <input
               type="text"
               required
               value={form.key}
               onChange={(e) => setForm((f) => ({ ...f, key: e.target.value }))}
               placeholder="e.g., Favorite restaurant"
-              className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none"
+              className="field-input"
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-300">Value</label>
+            <label className="field-label">Value</label>
             <textarea
               rows={3}
               required
               value={form.value}
               onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))}
               placeholder="e.g., The little Italian place on 5th"
-              className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none resize-none"
+              className="field-textarea"
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-300">Category</label>
+            <label className="field-label">Category</label>
             <select
               value={form.category}
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-              className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2.5 text-sm text-gray-100 focus:border-indigo-500 focus:outline-none"
+              className="field-select"
             >
               {categories.map((c) => (
                 <option key={c} value={c}>{c}</option>
@@ -213,29 +205,29 @@ export default function RememberPage() {
                 onChange={(e) => setNewCategory(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCategory(newCategory); } }}
                 placeholder="New category..."
-                className="flex-1 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none"
+                className="field-input flex-1 py-2"
               />
               <button
                 type="button"
                 onClick={() => addCategory(newCategory)}
-                className="rounded-lg bg-gray-700 px-3 py-2 text-sm text-gray-200 hover:bg-gray-600"
+                className="btn-secondary py-2"
               >
                 Add
               </button>
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-300">Privacy</label>
+            <label className="field-label">Privacy</label>
             <div className="flex gap-2">
               {['shared', 'private'].map((val) => (
                 <button
                   key={val}
                   type="button"
                   onClick={() => setForm((f) => ({ ...f, privacy: val }))}
-                  className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
+                  className={`flex-1 rounded-xl border py-2 text-sm font-medium transition ${
                     form.privacy === val
-                      ? 'bg-violet-600 text-white'
-                      : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                      ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                      : 'border-white/10 bg-slate-800/70 text-slate-400 hover:bg-slate-700/80'
                   }`}
                 >
                   {val.charAt(0).toUpperCase() + val.slice(1)}
@@ -245,7 +237,7 @@ export default function RememberPage() {
           </div>
           <button
             type="submit"
-            className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-medium text-white hover:bg-indigo-500"
+            className="btn-primary w-full"
           >
             {editEntry ? 'Save Changes' : 'Add Entry'}
           </button>

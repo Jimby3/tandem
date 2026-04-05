@@ -41,7 +41,71 @@ describe('NotificationSettings', () => {
 
     await waitFor(() => {
       expect(
-        screen.queryByText('Push delivery failed. Open Requests to respond in-app and continue.')
+        screen.queryByText(/Push delivery failed\. Open Requests to respond in-app and continue\..*\(reason: network-error\)/i)
+      ).not.toBeNull();
+    });
+  });
+
+  test('shows actionable PWA-required message for iPhone non-installed flow', async () => {
+    pushApi.enablePushNotifications.mockResolvedValue({
+      subscribed: false,
+      reason: 'pwa-required',
+    });
+
+    render(<NotificationSettings />);
+    fireEvent.click(screen.getByText('Enable Push Notifications'));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/push works only from the installed Home Screen app/i)
+      ).not.toBeNull();
+    });
+  });
+
+  test('shows actionable permission-denied message', async () => {
+    pushApi.enablePushNotifications.mockResolvedValue({
+      enabled: false,
+      reason: 'denied',
+    });
+
+    render(<NotificationSettings />);
+    fireEvent.click(screen.getByText('Enable Push Notifications'));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/If Tandem is not listed in iPhone Settings > Notifications yet/i)
+      ).not.toBeNull();
+    });
+  });
+
+  test('shows actionable backend subscription failure message', async () => {
+    pushApi.enablePushNotifications.mockResolvedValue({
+      subscribed: false,
+      reason: 'backend-subscription-failed',
+    });
+
+    render(<NotificationSettings />);
+    fireEvent.click(screen.getByText('Enable Push Notifications'));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/Push subscription could not be saved on the server.*\(reason: backend-subscription-failed\)/i)
+      ).not.toBeNull();
+    });
+  });
+
+  test('shows actionable HTTPS requirement message for insecure context', async () => {
+    pushApi.enablePushNotifications.mockResolvedValue({
+      subscribed: false,
+      reason: 'insecure-context',
+    });
+
+    render(<NotificationSettings />);
+    fireEvent.click(screen.getByText('Enable Push Notifications'));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/Push requires HTTPS \(or localhost\).*\(reason: insecure-context\)/i)
       ).not.toBeNull();
     });
   });

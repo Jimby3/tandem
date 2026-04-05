@@ -2,8 +2,10 @@ import { broadcastToAll } from '../config/socketio.js';
 import {
   createDeletionRequest,
   getPendingForOwner,
+  getSentPendingByRequester,
   approveDeletionRequest,
   rejectDeletionRequest,
+  cancelDeletionRequest,
 } from '../services/deletionRequestService.js';
 
 export async function create(req, res, next) {
@@ -29,6 +31,15 @@ export async function pending(req, res, next) {
   }
 }
 
+export async function sentPending(req, res, next) {
+  try {
+    const requests = await getSentPendingByRequester(req.user.id);
+    return res.json(requests);
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function approve(req, res, next) {
   try {
     const requestId = parseInt(req.params.requestId, 10);
@@ -48,6 +59,19 @@ export async function reject(req, res, next) {
     const request = await rejectDeletionRequest(requestId, req.user.id);
     const io = req.app.get('io');
     broadcastToAll(io, 'deletionRejected', request);
+    return res.json(request);
+  } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
+    next(err);
+  }
+}
+
+export async function cancel(req, res, next) {
+  try {
+    const requestId = parseInt(req.params.requestId, 10);
+    const request = await cancelDeletionRequest(requestId, req.user.id);
+    const io = req.app.get('io');
+    broadcastToAll(io, 'deletionCancelled', request);
     return res.json(request);
   } catch (err) {
     if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });

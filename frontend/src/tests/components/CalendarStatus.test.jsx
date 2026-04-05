@@ -1,60 +1,54 @@
-// frontend/src/tests/components/CalendarStatus.test.jsx
-// TODO: Add test framework setup (Vitest/Jest + React Testing Library)
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import CalendarStatus from '../../components/Calendar/CalendarStatus';
+import * as calendarApi from '../../api/calendar';
 
-/**
- * Test suite for CalendarStatus component
- * 
- * Coverage:
- * - Displays "Not Connected" state when no connection
- * - Displays "Connected" state with green indicator
- * - Shows connection timestamp in relative and absolute formats
- * - Refreshes when refreshTrigger prop changes
- * - Shows loading state during fetch
- * - Shows error state on API failure
- */
+vi.mock('../../../src/api/calendar');
 
 describe('CalendarStatus', () => {
-  test('should show loading state initially', () => {
-    // TODO: Render component
-    // TODO: Assert loading message displayed
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
-  test('should display not connected state', () => {
-    // TODO: Mock getCalendarStatus returning { connected: false }
-    // TODO: Render component
-    // TODO: Assert gray indicator
-    // TODO: Assert "Not Connected" text
+  test('shows not connected state when disconnected', async () => {
+    calendarApi.getCalendarStatus.mockResolvedValue({ connected: false });
+    render(<CalendarStatus refreshTrigger={0} />);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Not Connected')).not.toBeNull();
+    });
   });
 
-  test('should display connected state with timestamp', () => {
-    // TODO: Mock getCalendarStatus with connectedAt
-    // TODO: Render component
-    // TODO: Assert green indicator
-    // TODO: Assert "Connected" text
-    // TODO: Assert timestamp formatted correctly
+  test('shows connected state and timezone when connected', async () => {
+    calendarApi.getCalendarStatus.mockResolvedValue({
+      connected: true,
+      connectedAt: '2026-04-01T00:00:00Z',
+      timezone: 'Asia/Tokyo',
+    });
+
+    render(<CalendarStatus refreshTrigger={0} />);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Connected')).not.toBeNull();
+      expect(screen.queryByText(/Asia\/Tokyo/i)).not.toBeNull();
+    });
   });
 
-  test('should refresh status when refreshTrigger changes', () => {
-    // TODO: Mock getCalendarStatus
-    // TODO: Render with refreshTrigger={0}
-    // TODO: Rerender with refreshTrigger={1}
-    // TODO: Assert API called twice
+  test('shows error state on API failure', async () => {
+    calendarApi.getCalendarStatus.mockRejectedValue(new Error('boom'));
+    render(<CalendarStatus refreshTrigger={0} />);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Unable to fetch calendar status')).not.toBeNull();
+    });
   });
 
-  test('should display error state on API failure', () => {
-    // TODO: Mock getCalendarStatus rejection
-    // TODO: Render component
-    // TODO: Assert error message displayed
-  });
+  test('refreshes when refreshTrigger changes', async () => {
+    calendarApi.getCalendarStatus.mockResolvedValue({ connected: false });
+    const { rerender } = render(<CalendarStatus refreshTrigger={0} />);
 
-  test('should handle 404 as not connected', () => {
-    // TODO: Mock API returning 404
-    // TODO: Assert component shows not connected state
-    // TODO: Assert no error displayed
-  });
-
-  test('should format timestamps in local timezone', () => {
-    // TODO: Mock timestamp "2026-04-01T00:00:00Z"
-    // TODO: Assert displayed time uses local timezone
+    await waitFor(() => expect(calendarApi.getCalendarStatus).toHaveBeenCalledTimes(1));
+    rerender(<CalendarStatus refreshTrigger={1} />);
+    await waitFor(() => expect(calendarApi.getCalendarStatus).toHaveBeenCalledTimes(2));
   });
 });

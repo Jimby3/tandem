@@ -9,6 +9,7 @@ import {
   getPendingConfirmations,
   getSentPendingProposals,
   getNextUpcoming,
+  editPendingProposal,
 } from '../services/scheduleService.js';
 
 // ── POST / ────────────────────────────────────────────────────────────────────
@@ -159,6 +160,26 @@ export async function next_(req, res, next) {
     }
     return res.json(schedule);
   } catch (err) {
+    next(err);
+  }
+}
+
+// ── PATCH /:scheduleId/edit ───────────────────────────────────────────────────
+
+export async function edit(req, res, next) {
+  try {
+    const scheduleId = parseInt(req.params.scheduleId, 10);
+    const { proposed_time } = req.body;
+    const { schedule, conflicts } = await editPendingProposal(scheduleId, req.user.id, proposed_time);
+
+    const io = req.app.get('io');
+    broadcastToAll(io, 'scheduleProposed', schedule);
+
+    return res.json({ schedule, conflicts });
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
     next(err);
   }
 }

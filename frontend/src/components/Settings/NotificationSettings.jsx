@@ -10,6 +10,40 @@ const defaultPrefs = {
   reminders: true,
 };
 
+function getPushErrorMessage(reason) {
+  if (reason === 'missing-vapid-key') {
+    return 'Push setup missing: set VITE_PUSH_VAPID_PUBLIC_KEY and matching backend PUSH_VAPID_PUBLIC_KEY/PUSH_VAPID_PRIVATE_KEY values, then retry.';
+  }
+  if (reason === 'invalid-vapid-key') {
+    return 'Push setup invalid: VAPID public key format is invalid. Regenerate keys and restart frontend/backend.';
+  }
+  if (reason === 'permission-denied' || reason === 'denied') {
+    return 'Push permission is blocked. If Tandem is not listed in iPhone Settings > Notifications yet, open the installed Home Screen app and tap Enable Push Notifications there first.';
+  }
+  if (reason === 'default') {
+    return 'Push permission was not granted. Tap Enable Push Notifications again and allow notifications when prompted.';
+  }
+  if (reason === 'pwa-required') {
+    return 'On iPhone, push works only from the installed Home Screen app. Add Tandem to Home Screen and retry there.';
+  }
+  if (reason === 'backend-subscription-failed') {
+    return 'Push subscription could not be saved on the server. Confirm backend PUSH_VAPID keys are set and restart the backend.';
+  }
+  if (reason === 'insecure-context') {
+    return 'Push requires HTTPS (or localhost). Open Tandem from an HTTPS URL, reinstall to Home Screen, then retry.';
+  }
+  if (reason === 'unsupported') {
+    return 'This device/browser does not support web push for this app context.';
+  }
+  return 'Push delivery failed. Open Requests to respond in-app and continue.';
+}
+
+function getDiagnosticReason(result) {
+  if (result?.reason) return result.reason;
+  if (result?.status) return `http-${result.status}`;
+  return 'unknown';
+}
+
 export default function NotificationSettings() {
   const [pushStatus, setPushStatus] = useState({ type: 'idle', message: '' });
   const [prefs, setPrefs] = useState(() => {
@@ -34,25 +68,18 @@ export default function NotificationSettings() {
     try {
       const result = await enablePushNotifications();
       if (result.enabled === false || result.subscribed === false) {
-        if (result.reason === 'missing-vapid-key') {
-          setPushStatus({
-            type: 'error',
-            message:
-              'Push setup missing: set VITE_PUSH_VAPID_PUBLIC_KEY and matching backend PUSH_VAPID_PUBLIC_KEY/PUSH_VAPID_PRIVATE_KEY values, then retry.',
-          });
-          return;
-        }
+        const reason = getDiagnosticReason(result);
         setPushStatus({
           type: 'error',
-          message: 'Push delivery failed. Open Requests to respond in-app and continue.',
+          message: `${getPushErrorMessage(reason)} (reason: ${reason})`,
         });
         return;
       }
       setPushStatus({ type: 'success', message: 'Push notifications enabled for this device.' });
-    } catch {
+    } catch (error) {
       setPushStatus({
         type: 'error',
-        message: 'Push delivery failed. Open Requests to respond in-app and continue.',
+        message: `Push delivery failed. Open Requests to respond in-app and continue. (reason: ${error?.name || 'exception'})`,
       });
     }
   };

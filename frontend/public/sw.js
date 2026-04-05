@@ -1,15 +1,50 @@
-const CACHE_NAME = 'tandem-v1';
+const CACHE_NAME = 'tandem-v3';
 const urlsToCache = ['/'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(urlsToCache))
   );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((names) =>
+      Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)))
+    )
+  );
+  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  const requestUrl = new URL(event.request.url);
+  const isNavigation = event.request.mode === 'navigate';
+  const isSameOrigin = requestUrl.origin === self.location.origin;
+
+  if (isNavigation) {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match('/') || caches.match(event.request))
+    );
+    return;
+  }
+
+  if (!isSameOrigin) return;
+
   event.respondWith(
-    caches.match(event.request).then((response) => response || fetch(event.request))
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        });
+      return cached || networkFetch;
+    })
   );
 });
 

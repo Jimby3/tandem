@@ -413,7 +413,14 @@ export async function startTournament(sessionId) {
 
     if (ids.length === 0) {
       // No finalists — just complete with no winner
-      const state = { queue: [], current: [], user1_vote: null, user2_vote: null, winner_id: null };
+      const state = {
+        queue: [],
+        next_round: [],
+        current: [],
+        user1_vote: null,
+        user2_vote: null,
+        winner_id: null,
+      };
       await client.query(
         `UPDATE tinder_sessions SET status = 'Complete', tournament_state = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
         [JSON.stringify(state), sessionId]
@@ -426,11 +433,19 @@ export async function startTournament(sessionId) {
     let state;
 
     if (ids.length === 1) {
-      state = { queue: [], current: [], user1_vote: null, user2_vote: null, winner_id: ids[0] };
+      state = {
+        queue: [],
+        next_round: [],
+        current: [],
+        user1_vote: null,
+        user2_vote: null,
+        winner_id: ids[0],
+      };
       newStatus = 'Complete';
     } else {
       state = {
         queue: ids.slice(2),
+        next_round: [],
         current: [ids[0], ids[1]],
         user1_vote: null,
         user2_vote: null,
@@ -456,7 +471,7 @@ export async function startTournament(sessionId) {
 
 /**
  * Cast a vote in the current tournament matchup.
- * If both voted the same → advance winner. If split → reset for re-vote.
+ * If both voted the same, that pick advances. If split, both activities survive to next round.
  * @param {number} sessionId
  * @param {number} userId
  * @param {number} activityId - the activity they are voting for
@@ -497,42 +512,59 @@ export async function castTournamentVote(sessionId, userId, activityId) {
     const bothVoted = state.user1_vote !== null && state.user2_vote !== null;
 
     if (bothVoted) {
+      advanced = true;
+      const [left, right] = state.current;
       if (state.user1_vote === state.user2_vote) {
-        advanced = true;
-        const winner = state.user1_vote;
+        state.next_round = [...(state.next_round || []), state.user1_vote];
+      } else {
+        split = true;
+        state.next_round = [...(state.next_round || []), left, right];
+      }
 
-        if (state.queue.length === 0) {
+      state.user1_vote = null;
+      state.user2_vote = null;
+
+      if (state.queue.length >= 2) {
+        state.current = [state.queue[0], state.queue[1]];
+        state.queue = state.queue.slice(2);
+        await client.query(
+          `UPDATE tinder_sessions SET tournament_state = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+          [JSON.stringify(state), sessionId]
+        );
+      } else {
+        if (state.queue.length === 1) {
+          state.next_round = [...(state.next_round || []), state.queue[0]];
+          state.queue = [];
+        }
+
+        const dedupedNextRound = [];
+        for (const id of state.next_round || []) {
+          if (!dedupedNextRound.includes(id)) {
+            dedupedNextRound.push(id);
+          }
+        }
+
+        if (dedupedNextRound.length <= 1) {
           complete = true;
-          state.winner_id = winner;
+          state.winner_id = dedupedNextRound[0] || null;
           state.current = [];
-          state.user1_vote = null;
-          state.user2_vote = null;
+          state.queue = [];
+          state.next_round = [];
 
           await client.query(
             `UPDATE tinder_sessions SET status = 'Complete', tournament_state = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
             [JSON.stringify(state), sessionId]
           );
         } else {
-          const next = state.queue[0];
-          state.queue = state.queue.slice(1);
-          state.current = [winner, next];
-          state.user1_vote = null;
-          state.user2_vote = null;
+          state.current = [dedupedNextRound[0], dedupedNextRound[1]];
+          state.queue = dedupedNextRound.slice(2);
+          state.next_round = [];
 
           await client.query(
             `UPDATE tinder_sessions SET tournament_state = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
             [JSON.stringify(state), sessionId]
           );
         }
-      } else {
-        split = true;
-        state.user1_vote = null;
-        state.user2_vote = null;
-
-        await client.query(
-          `UPDATE tinder_sessions SET tournament_state = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-          [JSON.stringify(state), sessionId]
-        );
       }
     } else {
       await client.query(

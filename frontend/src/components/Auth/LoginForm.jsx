@@ -24,16 +24,25 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-indigo-400">Tandem</h1>
-          <p className="mt-2 text-sm text-gray-400">Plan activities together</p>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute -top-20 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-emerald-500/20 blur-3xl" />
+        <div className="absolute bottom-0 left-0 h-72 w-72 rounded-full bg-green-600/15 blur-3xl" />
+        <div className="absolute bottom-10 right-0 h-72 w-72 rounded-full bg-lime-500/10 blur-3xl" />
+      </div>
+
+      <div className="panel relative w-full max-w-md p-7">
+        <div className="mb-7 text-center">
+          <p className="mb-2 text-xs uppercase tracking-[0.28em] text-emerald-300/80">Dual Operating System</p>
+          <h1 className="text-5xl font-black tracking-tight text-emerald-100">Tandem</h1>
+          <p className="mt-2 text-sm text-slate-300">
+            {isRegister ? 'Build your new shared ritual space' : 'Welcome back — your partnership HQ is waiting'}
+          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label htmlFor="username" className="mb-1 block text-sm font-medium text-gray-300">
+            <label htmlFor="username" className="field-label">
               Username
             </label>
             <input
@@ -42,13 +51,13 @@ export default function LoginForm() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
-              className="w-full rounded-lg border border-gray-700 bg-gray-800 px-4 py-3 text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-              placeholder="Enter username"
+              className="field-input"
+              placeholder="username"
             />
           </div>
 
           <div>
-            <label htmlFor="pin" className="mb-1 block text-sm font-medium text-gray-300">
+            <label htmlFor="pin" className="field-label">
               PIN
             </label>
             <input
@@ -60,14 +69,14 @@ export default function LoginForm() {
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
               required
-              className="w-full rounded-lg border border-gray-700 bg-gray-800 px-4 py-3 text-center text-2xl tracking-[0.5em] text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="field-input text-center text-2xl tracking-[0.5em]"
               placeholder="----"
             />
-            <p className="mt-1 text-xs text-gray-500">4-6 digit numeric PIN</p>
+            <p className="mt-1 text-xs text-slate-500">4-6 digits</p>
           </div>
 
           {error && (
-            <div className="rounded-lg border border-red-800 bg-red-900/50 px-4 py-3 text-sm text-red-300">
+            <div className="rounded-xl border border-red-500/30 bg-red-950/60 px-4 py-3 text-sm text-red-300">
               {error}
             </div>
           )}
@@ -75,7 +84,7 @@ export default function LoginForm() {
           <button
             type="submit"
             disabled={loading || pin.length < 4}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-3 font-medium text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-primary w-full py-3"
           >
             {loading ? 'Please wait...' : isRegister ? 'Create Account' : 'Log In'}
           </button>
@@ -83,7 +92,7 @@ export default function LoginForm() {
           <button
             type="button"
             onClick={toggleMode}
-            className="w-full text-center text-sm text-gray-400 hover:text-indigo-400"
+            className="w-full text-center text-sm text-slate-400 transition hover:text-emerald-300"
           >
             {isRegister ? 'Already have an account? Log in' : "Don't have an account? Register"}
           </button>

@@ -3,7 +3,6 @@ import { useDispatch } from 'react-redux';
 import { logout } from '../store/slices/authSlice';
 import { addNotification } from '../store/slices/notificationsSlice';
 import api from '../services/api';
-import SuggestionsForm from '../components/Settings/SuggestionsForm';
 import NotificationSettings from '../components/Settings/NotificationSettings';
 import CalendarStatus from '../components/Calendar/CalendarStatus';
 import CalendarConnectButton from '../components/Calendar/CalendarConnectButton';
@@ -83,8 +82,6 @@ export default function SettingsPage() {
   return (
     <div>
       <div className="page-shell space-y-5">
-        <SuggestionsForm />
-
         <NotificationSettings />
 
         <Card>

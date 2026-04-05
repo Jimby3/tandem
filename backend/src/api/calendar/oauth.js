@@ -8,8 +8,68 @@ import {
   disconnectCalendar,
 } from '../../services/calendarService.js';
 import CalendarToken from '../../models/CalendarToken.js';
+import db from '../../config/database.js';
 
 const router = Router();
+
+function getOAuthStateSecret() {
+  return process.env.OAUTH_STATE_SECRET || process.env.SESSION_SECRET || process.env.JWT_SECRET || 'tandem-oauth-state-secret';
+}
+
+function createStateToken(userId, timezone) {
+  const nonce = crypto.randomBytes(16).toString('hex');
+  const issuedAt = Date.now();
+  const tz = typeof timezone === 'string' ? timezone : '';
+  const payload = `${userId}:${nonce}:${issuedAt}:${tz}`;
+  const signature = crypto
+    .createHmac('sha256', getOAuthStateSecret())
+    .update(payload)
+    .digest('hex');
+  return `${nonce}.${issuedAt}.${signature}`;
+}
+
+function verifyStateToken(token, userId, timezone) {
+  if (typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+
+  const [nonce, issuedAtRaw, signature] = parts;
+  if (!nonce || !issuedAtRaw || !signature) return false;
+  const issuedAt = Number.parseInt(issuedAtRaw, 10);
+  if (!Number.isFinite(issuedAt)) return false;
+
+  // 20 minute validity window
+  if (Date.now() - issuedAt > 20 * 60 * 1000) return false;
+
+  const tz = typeof timezone === 'string' ? timezone : '';
+  const payload = `${userId}:${nonce}:${issuedAt}:${tz}`;
+  const expected = crypto
+    .createHmac('sha256', getOAuthStateSecret())
+    .update(payload)
+    .digest('hex');
+  return expected === signature;
+}
+
+function getFrontendUrl(req) {
+  if (process.env.FRONTEND_URL) {
+    return process.env.FRONTEND_URL;
+  }
+
+  const allowedOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (allowedOrigins.length > 0) {
+    return allowedOrigins[0];
+  }
+
+  const requestOrigin = req.get('origin');
+  if (requestOrigin) {
+    return requestOrigin;
+  }
+
+  return 'http://localhost:3000';
+}
 
 /**
  * POST /api/calendar/connect
@@ -18,13 +78,14 @@ const router = Router();
 router.post('/connect', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
+    const timezone =
+      typeof req.body?.timezone === 'string' && req.body.timezone.trim()
+        ? req.body.timezone.trim()
+        : null;
     
-    // Generate CSRF token and store in session
-    const csrfToken = crypto.randomBytes(32).toString('hex');
-    req.session.oauthCsrf = csrfToken;
-    req.session.oauthUserId = userId; // Store userId for validation
+    const csrfToken = createStateToken(userId, timezone);
     
-    const authUrl = getAuthUrl(userId, csrfToken);
+    const authUrl = getAuthUrl(userId, csrfToken, timezone);
     
     res.json({
       success: true,
@@ -75,9 +136,11 @@ router.get('/callback', async (req, res) => {
       `);
     }
 
-    const { userId, csrf } = state;
+    const parsedUserId = Number(state?.userId);
+    const parsedCsrf = typeof state?.csrf === 'string' ? state.csrf : '';
+    const stateTimezone = typeof state?.timezone === 'string' ? state.timezone : null;
 
-    if (!userId || !csrf) {
+    if (!Number.isInteger(parsedUserId) || !parsedCsrf) {
       return res.status(400).send(`
         <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
           <h2>❌ Invalid State</h2>
@@ -87,42 +150,26 @@ router.get('/callback', async (req, res) => {
       `);
     }
 
-    // CSRF validation disabled for personal use
-    // For production apps with public access, uncomment this validation:
-    /*
-    const sessionCsrf = req.session.oauthCsrf;
-    const sessionUserId = req.session.oauthUserId;
+    const tzFromQuery = typeof timezone === 'string' && timezone.trim() ? timezone.trim() : null;
+    const tzFromState =
+      typeof stateTimezone === 'string' && stateTimezone.trim() ? stateTimezone.trim() : null;
+    const detectedTimezone = tzFromQuery || tzFromState;
 
-    if (!sessionCsrf || sessionCsrf !== csrf) {
-      console.error('CSRF validation failed:', { sessionCsrf, receivedCsrf: csrf });
+    if (!verifyStateToken(parsedCsrf, parsedUserId, detectedTimezone)) {
+      console.error('CSRF validation failed for OAuth callback');
       return res.status(403).send(`
         <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
           <h2>❌ Security Validation Failed</h2>
-          <p>CSRF token mismatch. Please try connecting again.</p>
+          <p>OAuth validation failed or expired. Please reconnect your calendar.</p>
           <p><a href="/">Return to Tandem</a></p>
         </body></html>
       `);
     }
 
-    if (sessionUserId !== userId) {
-      console.error('User ID mismatch:', { sessionUserId, receivedUserId: userId });
-      return res.status(403).send(`
-        <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
-          <h2>❌ Security Validation Failed</h2>
-          <p>User ID mismatch. Please try connecting again.</p>
-          <p><a href="/">Return to Tandem</a></p>
-        </body></html>
-      `);
-    }
-
-    delete req.session.oauthCsrf;
-    delete req.session.oauthUserId;
-    */
-
-    const token = await handleOAuthCallback(code, userId, timezone);
+    const token = await handleOAuthCallback(code, parsedUserId, detectedTimezone);
 
     // Success - redirect back to frontend settings
-    const frontendUrl = process.env.FRONTEND_URL || 'http://home-server.tail7ea870.ts.net:3001';
+    const frontendUrl = getFrontendUrl(req);
     
     res.send(`
       <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
@@ -131,14 +178,14 @@ router.get('/callback', async (req, res) => {
         <p>Redirecting you back...</p>
         <script>
           setTimeout(() => {
-            window.location.href = '${frontendUrl}/#/settings';
+            window.location.href = '${frontendUrl}/settings';
           }, 1500);
         </script>
       </body></html>
     `);
   } catch (error) {
     console.error('Calendar callback error:', error);
-    const frontendUrl = process.env.FRONTEND_URL || 'http://home-server.tail7ea870.ts.net:3001';
+    const frontendUrl = getFrontendUrl(req);
     res.status(500).send(`
       <html><body style="font-family: sans-serif; padding: 40px; text-align: center;">
         <h2>❌ Connection Failed</h2>
@@ -167,8 +214,7 @@ router.get('/status', authenticateToken, async (req, res) => {
     }
 
     // Get user timezone
-    const db = await import('../../config/database.js');
-    const result = await db.default.query('SELECT timezone FROM users WHERE id = $1', [userId]);
+    const result = await db.query('SELECT timezone FROM users WHERE id = $1', [userId]);
     const userTimezone = result.rows[0]?.timezone || null;
 
     res.json({
@@ -212,8 +258,7 @@ router.put('/timezone', authenticateToken, async (req, res) => {
       });
     }
 
-    const db = await import('../../config/database.js');
-    await db.default.query('UPDATE users SET timezone = $1 WHERE id = $2', [timezone, userId]);
+    await db.query('UPDATE users SET timezone = $1 WHERE id = $2', [timezone, userId]);
 
     res.json({
       success: true,
@@ -284,8 +329,11 @@ router.get('/conflicts', authenticateToken, async (req, res) => {
     res.json(conflicts);
   } catch (error) {
     console.error('Calendar conflicts check error:', error);
-    // Return empty array instead of error to handle cases where calendar isn't connected
-    res.json([]);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to check calendar conflicts',
+      error: error.message,
+    });
   }
 });
 

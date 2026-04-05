@@ -8,6 +8,7 @@ import { config } from './config/env.js';
 import { initSocketIO } from './config/socketio.js';
 import { autoCompleteSchedules, expireOldProposals } from './services/scheduleService.js';
 import { runDailyDigest } from './services/digestService.js';
+import { startAutomaticBackupScheduler } from './services/automaticBackupService.js';
 import authRouter from './routes/auth.js';
 import activitiesRouter from './routes/activities.js';
 import scoresRouter from './routes/scores.js';
@@ -26,7 +27,12 @@ import { errorHandler } from './middleware/auth.js';
 
 const app = express();
 
-app.use(cors());
+app.use(
+  cors({
+    origin: true,
+    credentials: true,
+  })
+);
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
@@ -37,6 +43,7 @@ app.use(session({
   saveUninitialized: false,
   cookie: {
     secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
     httpOnly: true,
     maxAge: 3600000 // 1 hour
   }
@@ -87,6 +94,7 @@ const PORT = config.port;
 
 server.listen(PORT, () => {
   console.log(`[app] Tandem API listening on port ${PORT} (${config.nodeEnv})`);
+  startAutomaticBackupScheduler();
 });
 
 // ── Auto-complete cron (runs every 60 seconds) ────────────────────────────────

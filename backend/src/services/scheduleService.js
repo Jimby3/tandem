@@ -190,14 +190,14 @@ export async function proposeSchedule(activityId, proposedTime, userId) {
     const { duration_minutes } = actResult.rows[0];
 
     // Calculate end_time if duration is available.
-    const durationMs =
-      duration_minutes != null ? duration_minutes * 60 * 1000 : 60 * 60 * 1000;
-    const endTime = new Date(new Date(proposedTime).getTime() + durationMs);
+    const normalizedProposedTime = normalizeTimestampInput(proposedTime);
+    const durationMs = duration_minutes != null ? duration_minutes * 60 * 1000 : 60 * 60 * 1000;
+    const endTime = new Date(new Date(normalizedProposedTime).getTime() + durationMs);
 
     // Check for calendar conflicts (non-blocking, soft warning)
     let conflicts = [];
     try {
-      conflicts = await checkConflicts(userId, proposedTime, endTime);
+      conflicts = await checkConflicts(userId, normalizedProposedTime, endTime);
     } catch (error) {
       // Gracefully handle calendar check failure (e.g., no calendar connected)
       console.warn('[proposeSchedule] Calendar conflict check failed:', error.message);
@@ -209,7 +209,7 @@ export async function proposeSchedule(activityId, proposedTime, userId) {
          (activity_id, proposed_by_user_id, proposed_time, end_time, status)
        VALUES ($1, $2, $3, $4, 'Pending')
        RETURNING *`,
-      [activityId, userId, proposedTime, endTime]
+       [activityId, userId, normalizedProposedTime, endTime]
     );
 
     const schedule = insertResult.rows[0];
@@ -236,6 +236,87 @@ export async function proposeSchedule(activityId, proposedTime, userId) {
     }
 
     return { schedule, conflicts };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+function normalizeTimestampInput(input) {
+  if (input instanceof Date) return input.toISOString();
+  if (typeof input === 'string') {
+    const raw = input.trim();
+    if (raw && !/(?:[zZ]|[+-]\d{2}:\d{2})$/.test(raw)) {
+      return `${raw}Z`;
+    }
+    return raw;
+  }
+  return new Date(input).toISOString();
+}
+
+/**
+ * Edit a pending schedule proposal created by the current user.
+ * @param {number} scheduleId
+ * @param {number} userId
+ * @param {string|Date} proposedTime
+ * @returns {Promise<object>} { schedule, conflicts: [] }
+ */
+export async function editPendingProposal(scheduleId, userId, proposedTime) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const existingResult = await client.query(
+      `SELECT sa.*, a.duration_minutes
+       FROM scheduled_activities sa
+       JOIN activities a ON a.id = sa.activity_id
+       WHERE sa.id = $1
+       FOR UPDATE`,
+      [scheduleId]
+    );
+    if (existingResult.rows.length === 0) {
+      const err = new Error('Scheduled activity not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const existing = existingResult.rows[0];
+    if (existing.proposed_by_user_id !== userId) {
+      const err = new Error('Only the proposer can edit this schedule');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (existing.status !== 'Pending') {
+      const err = new Error('Only pending schedules can be edited');
+      err.statusCode = 409;
+      throw err;
+    }
+
+    const normalizedProposedTime = normalizeTimestampInput(proposedTime);
+    const durationMs = existing.duration_minutes != null ? existing.duration_minutes * 60 * 1000 : 60 * 60 * 1000;
+    const endTime = new Date(new Date(normalizedProposedTime).getTime() + durationMs);
+
+    let conflicts = [];
+    try {
+      conflicts = await checkConflicts(userId, normalizedProposedTime, endTime);
+    } catch (error) {
+      console.warn('[editPendingProposal] Calendar conflict check failed:', error.message);
+    }
+
+    const updateResult = await client.query(
+      `UPDATE scheduled_activities
+       SET proposed_time = $1,
+           end_time = $2,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $3
+       RETURNING *`,
+      [normalizedProposedTime, endTime, scheduleId]
+    );
+
+    await client.query('COMMIT');
+    return { schedule: updateResult.rows[0], conflicts };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;

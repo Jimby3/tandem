@@ -15,4 +15,8 @@
 - [x] Expand Requests page: add pending scoring, pending scheduling, and pending deletion sections; allow sending deletion requests to the activity owner *(2026-03-31)*
 - [x] Show average score on each activity; sort by average score by default; display on activity summary/detail page *(2026-03-31)*
 - [x] Reorder bottom navigation tabs to: Activities, Requests, Right Now, Remember, Settings *(2026-03-31)*
-- [ ] Requests page: add a collapsible "Sent Requests" section for outgoing pending requests (deletion, schedules, activities) *(2026-04-03)*
+- [x] Requests page: add a collapsible "Sent Requests" section for outgoing pending requests (deletion, schedules, activities) *(2026-04-03)*
+- [ ] Duration input should accept units (hours/minutes) or provide a unit selector (minutes/hours/days) *(2026-04-04)*
+- [ ] Allow users to edit or cancel requests while they are still pending *(2026-04-04)*
+- [ ] Show a live issue count while adding/removing filters on Activities and Right Now pages *(2026-04-04)*
+- [ ] Allow editing submitted activity scores after both partners have scored (from the activity page) *(2026-04-04)*

@@ -2,6 +2,7 @@ import {
   scoreActivity,
   getActivityScores,
   getReadyToScoreActivities,
+  getSentPendingActivities,
 } from '../services/scoreService.js';
 
 /**
@@ -60,6 +61,20 @@ export async function getReadyActivities(req, res, next) {
   try {
     const userId = req.user.id;
     const activities = await getReadyToScoreActivities(userId);
+    return res.json({ activities });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /scores/sent-pending
+ * Get activities this user created and scored, still awaiting partner score.
+ */
+export async function getSentPendingActivitiesController(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const activities = await getSentPendingActivities(userId);
     return res.json({ activities });
   } catch (err) {
     next(err);

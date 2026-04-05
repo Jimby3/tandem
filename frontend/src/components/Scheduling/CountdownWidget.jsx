@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import api from '../../services/api';
+import { parseApiTimestamp } from '../../utils/timezone';
 
 function getCountdown(targetDate) {
   const now = new Date();
-  const target = new Date(targetDate);
+  const target = parseApiTimestamp(targetDate);
   const diff = target - now;
 
   if (diff <= 0) return null;
@@ -66,23 +67,23 @@ export default function CountdownWidget() {
 
   if (!upcoming || !countdown) {
     return (
-      <div className="rounded-xl bg-gray-900/60 border border-gray-800 px-4 py-3 text-sm text-gray-400">
+      <div className="panel-soft text-sm text-slate-400">
         No scheduled activities yet. Propose one to start your countdown.
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl bg-indigo-950/60 border border-indigo-800/50 px-4 py-3">
+    <div className="panel-soft px-4 py-3">
       <div className="flex items-start gap-3">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-600">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-700">
           <svg className="h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-indigo-400 uppercase tracking-wide">Up Next</p>
-          <p className="mt-0.5 text-sm font-semibold text-gray-100 truncate">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300/90">Up Next</p>
+          <p className="mt-0.5 truncate text-sm font-semibold text-white">
             {upcoming.activity_title || upcoming.title || 'Scheduled Activity'}
           </p>
         </div>
@@ -94,11 +95,11 @@ export default function CountdownWidget() {
           { value: countdown.minutes, label: 'm' },
           { value: countdown.seconds, label: 's' },
         ].map(({ value, label }) => (
-          <div key={label} className="rounded-lg bg-indigo-900/50 py-2">
-            <div className="text-xl font-bold tabular-nums text-indigo-200">
+          <div key={label} className="rounded-xl border border-white/10 bg-slate-900/45 py-2">
+            <div className="text-xl font-bold tabular-nums text-emerald-100">
               {String(value).padStart(2, '0')}
             </div>
-            <div className="text-xs text-indigo-500">{label}</div>
+            <div className="text-xs text-slate-400">{label}</div>
           </div>
         ))}
       </div>

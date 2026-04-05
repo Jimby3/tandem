@@ -14,7 +14,7 @@ vi.mock('../../../services/api', () => ({
   },
 }));
 
-function renderWithStore(preloadedState) {
+function renderWithStore(preloadedState, props = {}) {
   const store = configureStore({
     reducer: {
       schedule: scheduleReducer,
@@ -25,7 +25,7 @@ function renderWithStore(preloadedState) {
 
   render(
     <Provider store={store}>
-      <ConfirmedSchedulesPanel />
+      <ConfirmedSchedulesPanel {...props} />
     </Provider>
   );
 
@@ -38,7 +38,7 @@ describe('ConfirmedSchedulesPanel', () => {
     vi.clearAllMocks();
   });
 
-  test('renders both upcoming and started confirmed schedules with activity/time details', () => {
+  test('renders both upcoming and started confirmed schedules with activity/time details when expanded', () => {
     const now = Date.now();
     renderWithStore({
       schedule: {
@@ -64,12 +64,52 @@ describe('ConfirmedSchedulesPanel', () => {
         error: null,
       },
       notifications: { items: [] },
-    });
+    }, { defaultExpanded: true });
 
     expect(screen.getByText(/Future Picnic/i)).toBeTruthy();
     expect(screen.getByText(/Started Board Game/i)).toBeTruthy();
     expect(screen.getByText('Upcoming')).toBeTruthy();
     expect(screen.getAllByText('Started').length).toBeGreaterThan(0);
+  });
+
+  test('renders compact summary mode by default with manage toggle', () => {
+    const now = Date.now();
+    renderWithStore({
+      schedule: {
+        items: [
+          {
+            id: 1,
+            status: 'confirmed',
+            activity_title: 'Future Picnic',
+            scheduled_for: new Date(now + 60 * 60 * 1000).toISOString(),
+          },
+          {
+            id: 2,
+            status: 'confirmed',
+            activity_title: 'Started Board Game',
+            scheduled_for: new Date(now - 30 * 60 * 1000).toISOString(),
+          },
+          {
+            id: 3,
+            status: 'confirmed',
+            activity_title: 'Late Night Walk',
+            scheduled_for: new Date(now + 2 * 60 * 60 * 1000).toISOString(),
+          },
+        ],
+        pending: [],
+        sentPending: [],
+        next: null,
+        lastAutoCompletedScheduleId: null,
+        loading: false,
+        error: null,
+      },
+      notifications: { items: [] },
+    }, { defaultExpanded: false });
+
+    expect(screen.getByText(/Next:/)).toBeTruthy();
+    expect(screen.getByText(/\+1 more schedule/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /manage/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /mark done/i })).toBeNull();
   });
 
   test('started schedule mark done removes it after success', async () => {
@@ -101,6 +141,13 @@ describe('ConfirmedSchedulesPanel', () => {
       notifications: { items: [] },
     });
 
+    const manageButton = screen.queryByRole('button', { name: /manage/i });
+    if (manageButton) {
+      fireEvent.click(manageButton);
+    }
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /mark done/i })).toBeTruthy();
+    });
     fireEvent.click(screen.getByRole('button', { name: /mark done/i }));
 
     await waitFor(() => {
@@ -137,6 +184,13 @@ describe('ConfirmedSchedulesPanel', () => {
       notifications: { items: [] },
     });
 
+    const manageButton = screen.queryByRole('button', { name: /manage/i });
+    if (manageButton) {
+      fireEvent.click(manageButton);
+    }
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /mark done/i })).toBeTruthy();
+    });
     fireEvent.click(screen.getByRole('button', { name: /mark done/i }));
 
     await waitFor(() => {

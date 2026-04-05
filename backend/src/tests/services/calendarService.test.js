@@ -38,7 +38,7 @@ jest.unstable_mockModule('googleapis', () => ({ google: mockGoogle }));
 jest.unstable_mockModule('../../config/database.js', () => ({ default: mockDb }));
 jest.unstable_mockModule('../../models/CalendarToken.js', () => ({ default: mockCalendarToken }));
 
-const { getAuthUrl, handleOAuthCallback, createCalendarEvent } = await import('../../services/calendarService.js');
+const { getAuthUrl, handleOAuthCallback, createCalendarEvent, refreshAccessToken } = await import('../../services/calendarService.js');
 
 describe('calendarService', () => {
   beforeEach(() => {
@@ -53,12 +53,16 @@ describe('calendarService', () => {
 
       const url = getAuthUrl(userId, csrfToken);
 
+      const generateAuthArgs = mockOAuth2Client.generateAuthUrl.mock.calls[0][0];
+      const parsedState = JSON.parse(generateAuthArgs.state);
+
       expect(mockOAuth2Client.generateAuthUrl).toHaveBeenCalledWith({
         access_type: 'offline',
         scope: ['https://www.googleapis.com/auth/calendar'],
-        state: JSON.stringify({ userId, csrf: csrfToken }),
+        state: expect.any(String),
         prompt: 'consent',
       });
+      expect(parsedState).toEqual({ userId, csrf: csrfToken, timezone: null });
       expect(url).toBe('https://accounts.google.com/o/oauth2/auth?state=...');
     });
 
@@ -201,6 +205,44 @@ describe('calendarService', () => {
       const eventInsertCall = mockCalendar.events.insert.mock.calls[0][0];
       expect(eventInsertCall.requestBody.start.timeZone).toBe('UTC');
       expect(eventInsertCall.requestBody.end.timeZone).toBe('UTC');
+    });
+  });
+
+  describe('refreshAccessToken', () => {
+    test('refreshes expired token and updates persisted credentials', async () => {
+      const userId = 444;
+      const oldToken = {
+        access_token: 'old-access',
+        refresh_token: 'old-refresh',
+        expiry: new Date(Date.now() - 60 * 1000),
+      };
+      const refreshedCredentials = {
+        access_token: 'new-access',
+        refresh_token: 'new-refresh',
+        expiry_date: Date.now() + 3600 * 1000,
+      };
+
+      mockCalendarToken.findOne.mockResolvedValue(oldToken);
+      mockCalendarToken.isExpired.mockReturnValue(true);
+      mockOAuth2Client.refreshAccessToken.mockResolvedValue({ credentials: refreshedCredentials });
+      mockCalendarToken.update.mockResolvedValue({
+        user_id: userId,
+        access_token: 'new-access',
+        refresh_token: 'new-refresh',
+        expiry: new Date(refreshedCredentials.expiry_date),
+      });
+
+      const result = await refreshAccessToken(userId);
+
+      expect(mockOAuth2Client.setCredentials).toHaveBeenCalledWith({
+        refresh_token: 'old-refresh',
+      });
+      expect(mockCalendarToken.update).toHaveBeenCalledWith(userId, {
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+        expiry: expect.any(Date),
+      });
+      expect(result.access_token).toBe('new-access');
     });
   });
 });

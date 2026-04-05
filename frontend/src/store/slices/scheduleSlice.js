@@ -3,7 +3,7 @@ import api from '../../services/api';
 
 export const fetchSchedules = createAsyncThunk('schedule/fetchAll', async (_, { rejectWithValue }) => {
   try {
-    const res = await api.get('/schedule');
+    const res = await api.get('/schedule/upcoming');
     return res.data;
   } catch (err) {
     return rejectWithValue(err.response?.data?.error || 'Failed to fetch schedules');
@@ -28,6 +28,27 @@ export const respondToSchedule = createAsyncThunk('schedule/respond', async ({ i
     return rejectWithValue(err.response?.data?.error || 'Failed to respond to schedule');
   }
 });
+
+export const cancelSentSchedule = createAsyncThunk('schedule/cancelSent', async (id, { rejectWithValue }) => {
+  try {
+    const res = await api.patch(`/schedule/${id}/cancel`);
+    return res.data;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.error || 'Failed to cancel schedule');
+  }
+});
+
+export const editSentSchedule = createAsyncThunk(
+  'schedule/editSent',
+  async ({ id, proposed_time }, { rejectWithValue }) => {
+    try {
+      const res = await api.patch(`/schedule/${id}/edit`, { proposed_time });
+      return res.data;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.error || 'Failed to edit pending schedule');
+    }
+  }
+);
 
 export const fetchPendingSchedules = createAsyncThunk('schedule/fetchPending', async (_, { rejectWithValue }) => {
   try {
@@ -188,6 +209,26 @@ const scheduleSlice = createSlice({
     });
     builder.addCase(fetchSentPendingSchedules.fulfilled, (state, action) => {
       state.sentPending = action.payload;
+    });
+    builder.addCase(cancelSentSchedule.fulfilled, (state, action) => {
+      const updated = action.payload;
+      state.pending = state.pending.filter((s) => s.id !== updated.id);
+      state.sentPending = state.sentPending.filter((s) => s.id !== updated.id);
+      state.items = state.items.filter((s) => s.id !== updated.id);
+      if (state.next?.id === updated.id) {
+        state.next = null;
+      }
+    });
+    builder.addCase(editSentSchedule.fulfilled, (state, action) => {
+      const schedule = action.payload.schedule ?? action.payload;
+      const idx = state.sentPending.findIndex((s) => s.id === schedule.id);
+      if (idx >= 0) {
+        state.sentPending[idx] = { ...state.sentPending[idx], ...schedule };
+      }
+      const pendingIdx = state.pending.findIndex((s) => s.id === schedule.id);
+      if (pendingIdx >= 0) {
+        state.pending[pendingIdx] = { ...state.pending[pendingIdx], ...schedule };
+      }
     });
     builder.addCase(markScheduleDone.pending, (state) => {
       state.error = null;

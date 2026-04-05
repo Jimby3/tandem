@@ -10,6 +10,7 @@ import {
   pending,
   sentPending,
   next_,
+  edit,
 } from '../controllers/scheduleController.js';
 
 const router = Router();
@@ -28,6 +29,9 @@ router.patch('/:scheduleId/decline', decline);
 
 // PATCH  /schedule/:scheduleId/cancel    — cancel a schedule
 router.patch('/:scheduleId/cancel', cancel);
+
+// PATCH  /schedule/:scheduleId/edit      — edit a pending proposal as proposer
+router.patch('/:scheduleId/edit', edit);
 
 // PATCH  /schedule/:scheduleId/done      — mark a confirmed schedule done
 router.patch('/:scheduleId/done', done);

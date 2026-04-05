@@ -1,63 +1,59 @@
-// frontend/src/tests/components/CalendarConnectButton.test.jsx
-// TODO: Add test framework setup (Vitest/Jest + React Testing Library)
-// This test suite requires:
-// - Test runner configuration
-// - React Testing Library for component testing
-// - Mock fetch/axios
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import CalendarConnectButton from '../../components/Calendar/CalendarConnectButton';
+import * as calendarApi from '../../api/calendar';
 
-/**
- * Test suite for CalendarConnectButton component
- * 
- * Coverage:
- * - Button triggers connectCalendar API call on click
- * - Loading state displays during API call
- * - Error state displays on API failure
- * - OAuth redirect occurs on successful connect
- * - Disabled prop prevents interaction
- * - onConnect callback fires before redirect
- */
+vi.mock('../../api/calendar');
 
 describe('CalendarConnectButton', () => {
-  test('should render connect button with default text', () => {
-    // TODO: Render component
-    // TODO: Assert button text is "Connect Google Calendar"
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    calendarApi.connectCalendar.mockResolvedValue({
+      authUrl: 'https://accounts.google.com/o/oauth2/auth?state=abc',
+    });
   });
 
-  test('should call connectCalendar API on click', () => {
-    // TODO: Mock connectCalendar API
-    // TODO: Click button
-    // TODO: Assert API called
+  test('renders connect button with default text', () => {
+    render(<CalendarConnectButton />);
+    expect(screen.queryByText('Connect Google Calendar')).not.toBeNull();
   });
 
-  test('should show loading state during API call', () => {
-    // TODO: Mock slow API response
-    // TODO: Click button
-    // TODO: Assert button text changes to "Connecting..."
-    // TODO: Assert button is disabled
+  test('calls connectCalendar API on click', async () => {
+    render(<CalendarConnectButton />);
+    fireEvent.click(screen.getByText('Connect Google Calendar'));
+
+    await waitFor(() => {
+      expect(calendarApi.connectCalendar).toHaveBeenCalledTimes(1);
+    });
   });
 
-  test('should redirect to OAuth URL on success', () => {
-    // TODO: Mock connectCalendar returning authUrl
-    // TODO: Mock window.location.href setter
-    // TODO: Click button
-    // TODO: Assert window.location.href set to authUrl
+  test('displays error message on API failure', async () => {
+    calendarApi.connectCalendar.mockRejectedValue({
+      response: { data: { message: 'Failed to connect calendar' } },
+    });
+    render(<CalendarConnectButton />);
+    fireEvent.click(screen.getByText('Connect Google Calendar'));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Failed to connect calendar')).not.toBeNull();
+    });
   });
 
-  test('should display error message on API failure', () => {
-    // TODO: Mock connectCalendar rejection
-    // TODO: Click button
-    // TODO: Assert error message displayed
+  test('is disabled when disabled prop is true', () => {
+    render(<CalendarConnectButton disabled={true} />);
+    expect(screen.getByText('Connect Google Calendar')).toHaveProperty('disabled', true);
   });
 
-  test('should be disabled when disabled prop is true', () => {
-    // TODO: Render with disabled={true}
-    // TODO: Assert button has disabled attribute
-    // TODO: Assert no API call on click
-  });
+  test('calls onConnect callback before redirect', async () => {
+    const onConnect = vi.fn();
 
-  test('should call onConnect callback before redirect', () => {
-    // TODO: Mock onConnect callback
-    // TODO: Click button
-    // TODO: Assert onConnect called before redirect
+    render(<CalendarConnectButton onConnect={onConnect} />);
+    fireEvent.click(screen.getByText('Connect Google Calendar'));
+
+    await waitFor(() => {
+      expect(onConnect).toHaveBeenCalledTimes(1);
+      expect(calendarApi.connectCalendar).toHaveBeenCalledTimes(1);
+    });
   });
 });

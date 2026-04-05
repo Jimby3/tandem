@@ -1,7 +1,14 @@
 import { useState } from 'react';
 
-export default function ScoreForm({ activity, onSubmit, onClose }) {
-  const [score, setScore] = useState(50);
+function formatDuration(durationMinutes) {
+  if (!durationMinutes) return null;
+  const hours = Number(durationMinutes) / 60;
+  if (!Number.isFinite(hours)) return null;
+  return `${Number(hours.toFixed(2))}h`;
+}
+
+export default function ScoreForm({ activity, onSubmit, onClose, initialScore = 50, submitLabel = 'Submit Score' }) {
+  const [score, setScore] = useState(initialScore);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -9,20 +16,19 @@ export default function ScoreForm({ activity, onSubmit, onClose }) {
   };
 
   const getScoreColor = () => {
-    if (score >= 70) return 'text-green-400';
-    if (score >= 40) return 'text-yellow-400';
-    return 'text-red-400';
+    if (score >= 70) return 'text-emerald-300';
+    if (score >= 40) return 'text-amber-300';
+    return 'text-red-300';
   };
 
-  const effortColors = { Low: 'text-green-400', Medium: 'text-yellow-400', High: 'text-red-400' };
+  const effortColors = { Low: 'text-emerald-300', Medium: 'text-amber-300', High: 'text-red-300' };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Activity info */}
       <div className="space-y-2">
-        <h3 className="text-lg font-semibold text-gray-100">{activity?.title}</h3>
+        <h3 className="text-lg font-semibold text-white">{activity?.title}</h3>
         {activity?.description && (
-          <p className="text-sm text-gray-400">{activity.description}</p>
+          <p className="text-sm text-slate-300/80">{activity.description}</p>
         )}
         <div className="flex flex-wrap gap-2">
           {activity?.effort_level && (
@@ -31,10 +37,10 @@ export default function ScoreForm({ activity, onSubmit, onClose }) {
             </span>
           )}
           {activity?.location_type && (
-            <span className="text-xs text-gray-500">{activity.location_type}</span>
+            <span className="text-xs text-slate-500">{activity.location_type}</span>
           )}
           {activity?.duration_minutes && (
-            <span className="text-xs text-gray-500">{activity.duration_minutes} min</span>
+            <span className="text-xs text-slate-500">{formatDuration(activity.duration_minutes)}</span>
           )}
         </div>
         {activity?.tags && activity.tags.length > 0 && (
@@ -42,7 +48,7 @@ export default function ScoreForm({ activity, onSubmit, onClose }) {
             {activity.tags.map((tag) => (
               <span
                 key={tag}
-                className="rounded-full bg-gray-800 px-2 py-0.5 text-xs text-gray-400"
+                className="chip px-2 py-0.5 text-[11px]"
               >
                 {tag}
               </span>
@@ -51,15 +57,13 @@ export default function ScoreForm({ activity, onSubmit, onClose }) {
         )}
       </div>
 
-      {/* Score display */}
       <div className="flex flex-col items-center py-4">
         <span className={`text-7xl font-bold tabular-nums ${getScoreColor()}`}>{score}</span>
-        <span className="mt-1 text-sm text-gray-500">out of 100</span>
+        <span className="mt-1 text-sm text-slate-500">out of 100</span>
       </div>
 
-      {/* Slider */}
       <div className="space-y-2">
-        <div className="flex justify-between text-xs text-gray-500">
+        <div className="flex justify-between text-xs text-slate-500">
           <span>1</span>
           <span>50</span>
           <span>100</span>
@@ -70,28 +74,27 @@ export default function ScoreForm({ activity, onSubmit, onClose }) {
           max={100}
           value={score}
           onChange={(e) => setScore(Number(e.target.value))}
-          className="w-full accent-indigo-500"
+          className="w-full accent-emerald-500"
         />
-        <div className="flex justify-between text-xs text-gray-500">
+        <div className="flex justify-between text-xs text-slate-500">
           <span>Not great</span>
           <span>Amazing</span>
         </div>
       </div>
 
-      {/* Actions */}
       <div className="flex gap-3">
         <button
           type="button"
           onClick={onClose}
-          className="flex-1 rounded-lg border border-gray-700 py-3 text-sm font-medium text-gray-400 hover:bg-gray-800"
+          className="btn-secondary flex-1"
         >
           Cancel
         </button>
         <button
           type="submit"
-          className="flex-1 rounded-lg bg-indigo-600 py-3 text-sm font-medium text-white hover:bg-indigo-500"
+          className="btn-primary flex-1"
         >
-          Submit Score
+          {submitLabel}
         </button>
       </div>
     </form>

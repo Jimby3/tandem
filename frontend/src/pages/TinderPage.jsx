@@ -40,36 +40,30 @@ export default function TinderPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 pb-24 flex flex-col">
-      <div className="mx-auto w-full max-w-2xl px-4 pt-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-100">Right Now Mode</h1>
-            <p className="mt-1 text-sm text-gray-400">Swipe to decide what to do</p>
-          </div>
-          {phase !== 'idle' && (
-            <button
-              onClick={() => {
-                if (session?.id) {
-                  dispatch(cancelTinderSession(session.id));
-                } else {
-                  dispatch(resetTinder());
-                }
-              }}
-              className="rounded-lg border border-gray-700 px-3 py-1.5 text-xs text-gray-400 hover:bg-gray-800"
-            >
-              Reset
-            </button>
-          )}
-        </div>
+    <div className="page-shell space-y-4">
+      <div className="flex items-center justify-end">
+        {phase !== 'idle' && (
+          <button
+            onClick={() => {
+              if (session?.id) {
+                dispatch(cancelTinderSession(session.id));
+              } else {
+                dispatch(resetTinder());
+              }
+            }}
+            className="btn-secondary"
+          >
+            Reset
+          </button>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-center px-4 pb-8">
+      <div className="flex flex-col items-center justify-center pb-8">
         {(phase === 'idle' || phase === 'lobby') && <SessionLobby />}
 
         {phase === 'swiping' && !isDoneSwiping && currentActivity && (
           <div className="flex flex-col items-center gap-4">
-            <div className="text-sm text-gray-500">
+            <div className="text-sm text-slate-500">
               {currentIndex + 1} / {activities.length}
             </div>
             <SwipeCard activity={currentActivity} onVote={handleVote} />

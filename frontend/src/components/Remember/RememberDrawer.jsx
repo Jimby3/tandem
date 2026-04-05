@@ -3,7 +3,7 @@ import CategorySection from './CategorySection';
 export default function RememberDrawer({ entries, onAdd, onEdit, onDelete }) {
   if (!entries || entries.length === 0) {
     return (
-      <div className="py-12 text-center text-gray-500">
+      <div className="panel-soft py-12 text-center text-slate-500">
         <p className="text-sm">No entries yet</p>
         <p className="mt-1 text-xs">Tap + to add something to remember</p>
       </div>

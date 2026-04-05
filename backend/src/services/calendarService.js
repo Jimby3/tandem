@@ -22,10 +22,10 @@ function getOAuth2Client() {
  * @param {number} userId
  * @returns {string}
  */
-export function getAuthUrl(userId, csrfToken) {
+export function getAuthUrl(userId, csrfToken, timezone = null) {
   const oauth2Client = getOAuth2Client();
-  // Combine userId and CSRF token in state parameter
-  const state = JSON.stringify({ userId, csrf: csrfToken });
+  // Keep callback state self-contained so OAuth flow can recover context reliably.
+  const state = JSON.stringify({ userId, csrf: csrfToken, timezone });
   return oauth2Client.generateAuthUrl({
     access_type: 'offline',
     scope: ['https://www.googleapis.com/auth/calendar'],
@@ -154,8 +154,8 @@ export async function createCalendarEvent(userId, { title, description, startTim
   const userTimezone = await getUserTimezone(userId);
 
   const event = {
-    summary: `Tandem: ${title}`,
-    description: description || '',
+    summary: title,
+    description: description ?? '',
     start: {
       dateTime: new Date(startTime).toISOString(),
       timeZone: userTimezone,
@@ -166,8 +166,11 @@ export async function createCalendarEvent(userId, { title, description, startTim
         : new Date(new Date(startTime).getTime() + 60 * 60 * 1000).toISOString(), // default 1h
       timeZone: userTimezone,
     },
-    location: address || undefined,
   };
+
+  if (address) {
+    event.location = address;
+  }
 
   const result = await calendar.events.insert({
     calendarId: 'primary',

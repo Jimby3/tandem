@@ -20,29 +20,27 @@ export default function FilterBar() {
   const hasActiveFilters = filters.search || filters.effort || filters.location || (filters.tags && filters.tags.length > 0);
 
   return (
-    <div className="space-y-3 rounded-xl bg-gray-900 p-4">
-      {/* Search */}
+    <div className="panel space-y-3">
       <input
         type="text"
         value={filters.search}
         onChange={(e) => dispatch(setFilter({ key: 'search', value: e.target.value }))}
         placeholder="Search activities..."
-        className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none"
+        className="field-input"
       />
 
-      {/* Effort */}
       <div className="flex flex-wrap gap-2">
-        <span className="text-xs text-gray-400 self-center mr-1">Effort:</span>
+        <span className="mr-1 self-center text-xs text-slate-400">Effort:</span>
         {EFFORT_LEVELS.map((level) => (
           <button
             key={level}
             onClick={() =>
               dispatch(setFilter({ key: 'effort', value: filters.effort === level ? null : level }))
             }
-            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
               filters.effort === level
-                ? 'bg-indigo-600 text-white'
-                : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                : 'border-white/10 bg-slate-800/70 text-slate-400 hover:bg-slate-700/80'
             }`}
           >
             {level}
@@ -50,19 +48,18 @@ export default function FilterBar() {
         ))}
       </div>
 
-      {/* Location */}
       <div className="flex flex-wrap gap-2">
-        <span className="text-xs text-gray-400 self-center mr-1">Location:</span>
+        <span className="mr-1 self-center text-xs text-slate-400">Location:</span>
         {LOCATIONS.map((loc) => (
           <button
             key={loc}
             onClick={() =>
               dispatch(setFilter({ key: 'location', value: filters.location === loc ? null : loc }))
             }
-            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
               filters.location === loc
-                ? 'bg-violet-600 text-white'
-                : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                : 'border-white/10 bg-slate-800/70 text-slate-400 hover:bg-slate-700/80'
             }`}
           >
             {loc}
@@ -70,11 +67,10 @@ export default function FilterBar() {
         ))}
       </div>
 
-      {/* Tags — collapsible */}
       <div>
         <button
           onClick={() => setTagsExpanded((v) => !v)}
-          className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
+          className="flex items-center gap-1 text-xs text-slate-400 transition hover:text-slate-200"
         >
           <span>Tags{(filters.tags || []).length > 0 ? ` (${filters.tags.length})` : ''}</span>
           <svg
@@ -92,7 +88,7 @@ export default function FilterBar() {
               value={tagSearch}
               onChange={(e) => setTagSearch(e.target.value)}
               placeholder="Search tags..."
-              className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-1.5 text-xs text-gray-100 placeholder-gray-500 focus:border-indigo-500 focus:outline-none"
+              className="field-input py-1.5 text-xs"
             />
             <div className="flex flex-wrap gap-2">
               {visibleTags.map((tag) => (
@@ -105,10 +101,10 @@ export default function FilterBar() {
                       : [...current, tag];
                     dispatch(setFilter({ key: 'tags', value: next }));
                   }}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                     (filters.tags || []).includes(tag)
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                      ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                      : 'border-white/10 bg-slate-800/70 text-slate-400 hover:bg-slate-700/80'
                   }`}
                 >
                   {tag}
@@ -119,11 +115,10 @@ export default function FilterBar() {
         )}
       </div>
 
-      {/* Clear */}
       {hasActiveFilters && (
         <button
           onClick={() => dispatch(clearFilters())}
-          className="text-xs text-indigo-400 hover:text-indigo-300"
+          className="text-xs text-emerald-300 transition hover:text-emerald-200"
         >
           Clear all filters
         </button>

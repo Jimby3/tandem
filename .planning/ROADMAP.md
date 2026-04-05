@@ -12,17 +12,17 @@ Tandem is completing its v1 milestone by adding scheduling, calendar integration
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Calendar Integration Foundation** - OAuth tokens, timezone handling, and calendar connection (NEEDS REWORK: see RETROACTIVE_AUDIT.md)
-- [ ] **Phase 2: Core Scheduling & Countdown** - Propose/accept/cancel workflow and countdown widget
-- [ ] **Phase 3: Calendar Sync & Conflicts** - Write schedules to Google Calendar with conflict detection
-- [ ] **Phase 4: Auto-Completion & Lifecycle** - Automated activity completion and lifecycle management
-- [ ] **Phase 5: Notification System** - Push notifications with batching and fallback mechanisms
-- [ ] **Phase 6: Export & Backup** - Data export and restore capabilities
-- [ ] **Phase 7: Testing & PWA** - Test infrastructure and offline-first capabilities
+- [ ] **Phase 01: Calendar Integration Foundation** - OAuth tokens, timezone handling, and calendar connection (NEEDS REWORK: see RETROACTIVE_AUDIT.md)
+- [ ] **Phase 02: Core Scheduling & Countdown** - Propose/accept/cancel workflow and countdown widget
+- [ ] **Phase 03: Calendar Sync & Conflicts** - Write schedules to Google Calendar with conflict detection
+- [ ] **Phase 04: Auto-Completion & Lifecycle** - Automated activity completion and lifecycle management
+- [ ] **Phase 05: Notification System** - Push notifications with batching and fallback mechanisms
+- [ ] **Phase 06: Export & Backup** - Data export and restore capabilities
+- [ ] **Phase 07: Testing & PWA** - Test infrastructure and offline-first capabilities
 
 ## Phase Details
 
-### Phase 1: Calendar Integration Foundation
+### Phase 01: Calendar Integration Foundation
 **Goal**: Users can securely connect their Google Calendar with automatic token refresh
 **Depends on**: Nothing (first phase)
 **Requirements**: CAL-01, CAL-02, CAL-07
@@ -37,7 +37,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 Plans:
 - TBD
 
-### Phase 2: Core Scheduling & Countdown
+### Phase 02: Core Scheduling & Countdown
 **Goal**: Users can propose, accept, and manage schedules with visual countdown to next activity
 **Depends on**: Phase 1
 **Requirements**: SCHED-01, SCHED-02, SCHED-03, SCHED-04, SCHED-05, SCHED-06, SCHED-07, COUNT-01, COUNT-02, COUNT-03, COUNT-04
@@ -57,7 +57,7 @@ Plans:
 - [x] 05-02-PLAN.md — Integrate immediate schedule notifications and timezone-aware daily digest pipeline
 - [x] 05-03-PLAN.md — Implement PWA push handlers, settings opt-in flow, and Requests fallback UX
 
-### Phase 3: Calendar Sync & Conflicts
+### Phase 03: Calendar Sync & Conflicts
 **Goal**: Scheduled activities sync bidirectionally with Google Calendar and warn of conflicts
 **Depends on**: Phase 2
 **Requirements**: CAL-03, CAL-04, CAL-05, CAL-06, CAL-08
@@ -72,7 +72,7 @@ Plans:
 Plans:
 - [ ] 03-01-PLAN.md — Harden calendar sync lifecycle (confirm/cancel/done) and conflict warning contract with backend/frontend test coverage
 
-### Phase 4: Auto-Completion & Lifecycle
+### Phase 04: Auto-Completion & Lifecycle
 **Goal**: Activities automatically complete when scheduled time passes with grace period
 **Depends on**: Phase 3
 **Requirements**: SCHED-08, SCHED-09
@@ -89,7 +89,7 @@ Plans:
 - [x] 04-03-PLAN.md — Close manual-done frontend plumbing gap (thunk + scheduleDone socket reconciliation)
 - [x] 04-04-PLAN.md — Add confirmed schedule visibility and manual done UX with before-start rejection handling
 
-### Phase 5: Notification System
+### Phase 05: Notification System
 **Goal**: Users receive timely notifications via push with in-app fallback
 **Depends on**: Phase 2
 **Requirements**: NOTIF-01, NOTIF-02, NOTIF-03, NOTIF-04, NOTIF-05, NOTIF-06, NOTIF-07, NOTIF-08
@@ -109,7 +109,7 @@ Plans:
 - [x] 05-03-PLAN.md — Implement PWA push handlers, settings opt-in flow, and Requests fallback UX
 - [x] 05-04-PLAN.md — Close diagnosed push enable blocker (VAPID config contract + actionable missing-config UX)
 
-### Phase 6: Export & Backup
+### Phase 06: Export & Backup
 **Goal**: Users can export all data and restore from backup
 **Depends on**: Phase 4
 **Requirements**: EXPORT-01, EXPORT-02, EXPORT-03, EXPORT-04
@@ -126,7 +126,7 @@ Plans:
 - [x] 06-02-PLAN.md — Implement authenticated backend backup export/restore API with canonical envelope and transactional restore
 - [x] 06-03-PLAN.md — Wire Settings backup download/upload UX to backend endpoints with passing regression tests
 
-### Phase 7: Testing & PWA
+### Phase 07: Testing & PWA
 **Goal**: Comprehensive test coverage and offline-first PWA capabilities
 **Depends on**: Phase 6
 **Requirements**: TEST-01, TEST-02, TEST-03, TEST-04, TEST-05, TEST-06, TEST-07, PWA-01, PWA-02, PWA-03, PWA-04, PWA-05
@@ -150,10 +150,10 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Calendar Integration Foundation | 0/TBD | Not started | - |
-| 2. Core Scheduling & Countdown | 0/TBD | Not started | - |
-| 3. Calendar Sync & Conflicts | 0/TBD | Not started | - |
-| 4. Auto-Completion & Lifecycle | 0/TBD | Not started | - |
-| 5. Notification System | 0/TBD | Not started | - |
-| 6. Export & Backup | 0/TBD | Not started | - |
-| 7. Testing & PWA | 0/TBD | Not started | - |
+| 01. Calendar Integration Foundation | 0/TBD | Not started | - |
+| 02. Core Scheduling & Countdown | 0/TBD | Not started | - |
+| 03. Calendar Sync & Conflicts | 0/TBD | Not started | - |
+| 04. Auto-Completion & Lifecycle | 0/TBD | Not started | - |
+| 05. Notification System | 0/TBD | Not started | - |
+| 06. Export & Backup | 0/TBD | Not started | - |
+| 07. Testing & PWA | 0/TBD | Not started | - |

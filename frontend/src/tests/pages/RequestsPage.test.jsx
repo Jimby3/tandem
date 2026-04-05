@@ -156,7 +156,7 @@ describe('RequestsPage request flow', () => {
     });
   });
 
-  test('shows fallback empty state copy when no pending notification-backed requests exist', async () => {
+  test('shows polished empty state when no incoming or sent requests exist', async () => {
     api.get.mockImplementation((url) => {
       if (url === '/scores/ready' || url === '/scores/sent-pending') {
         return Promise.resolve({ data: { activities: [] } });
@@ -191,10 +191,62 @@ describe('RequestsPage request flow', () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByText(/No pending notifications/i)).not.toBeNull();
+      expect(screen.queryByText(/You’re all caught up/i)).not.toBeNull();
       expect(
-        screen.queryByText(/New schedule updates and requests will appear here automatically/i)
+        screen.queryByText(/New scores, schedules, and deletion requests will appear here\./i)
       ).not.toBeNull();
+      expect(screen.queryByText(/Sent Requests/i)).toBeNull();
+    });
+  });
+
+  test('renders cancel controls for sent pending requests', async () => {
+    api.get.mockImplementation((url) => {
+      if (url === '/scores/ready' || url === '/scores/sent-pending') {
+        return Promise.resolve({ data: { activities: [] } });
+      }
+      if (url === '/schedule/pending') return Promise.resolve({ data: [] });
+      if (url === '/schedule/sent-pending') {
+        return Promise.resolve({
+          data: [{ id: 301, activity_title: 'Date Night', proposed_time: '2026-06-01T18:00:00.000Z' }],
+        });
+      }
+      if (url === '/deletion-requests/pending') return Promise.resolve({ data: [] });
+      if (url === '/deletion-requests/sent-pending') {
+        return Promise.resolve({ data: [{ id: 302, activity_title: 'Bowling', reason: 'Duplicate' }] });
+      }
+      return Promise.resolve({ data: [] });
+    });
+    api.patch.mockResolvedValue({ data: { id: 301, status: 'Cancelled' } });
+
+    renderPage({
+      schedule: {
+        items: [],
+        pending: [],
+        sentPending: [],
+        next: null,
+        lastAutoCompletedScheduleId: null,
+        loading: false,
+        error: null,
+      },
+      scores: {
+        readyToScore: [],
+        sentPending: [],
+        byActivity: {},
+        loading: false,
+        error: null,
+      },
+      deletionRequests: {
+        items: [],
+        sentItems: [],
+        loading: false,
+        error: null,
+      },
+      notifications: { items: [] },
+    });
+
+    await waitFor(() => {
+      const buttons = screen.getAllByRole('button', { name: /Cancel Request/i });
+      expect(buttons.length).toBeGreaterThan(0);
     });
   });
 });

@@ -41,6 +41,7 @@ describe('createSession', () => {
     const session = await createSession(user1.id, { effort_level: 'Low' });
     expect(session.activities.every((a) => a.effort_level === 'Low')).toBe(true);
   });
+
 });
 
 describe('joinSession', () => {

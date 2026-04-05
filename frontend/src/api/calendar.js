@@ -6,7 +6,8 @@ import api from '../services/api';
  * @returns {Promise<{authUrl: string}>}
  */
 export async function connectCalendar() {
-  const response = await api.post('/api/calendar/connect');
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const response = await api.post('/api/calendar/connect', { timezone });
   return response.data;
 }
 

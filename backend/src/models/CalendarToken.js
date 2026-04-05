@@ -1,5 +1,15 @@
 // backend/src/models/CalendarToken.js
 import pool from '../db/pool.js';
+import { encryptToken, decryptToken } from '../security/tokenCipher.js';
+
+function normalizeTokenRow(row) {
+  if (!row) return row;
+  return {
+    ...row,
+    access_token: decryptToken(row.access_token),
+    refresh_token: decryptToken(row.refresh_token),
+  };
+}
 
 /**
  * CalendarToken model for managing Google Calendar OAuth2 tokens
@@ -19,7 +29,7 @@ class CalendarToken {
       LIMIT 1
     `;
     const result = await pool.query(query, [userId, provider]);
-    return result.rows[0] || null;
+    return normalizeTokenRow(result.rows[0] || null);
   }
 
   /**
@@ -39,8 +49,14 @@ class CalendarToken {
         updated_at = CURRENT_TIMESTAMP
       RETURNING id, user_id, provider, access_token, refresh_token, expiry, created_at, updated_at
     `;
-    const result = await pool.query(query, [userId, provider, accessToken, refreshToken, expiry]);
-    return result.rows[0];
+    const result = await pool.query(query, [
+      userId,
+      provider,
+      encryptToken(accessToken),
+      encryptToken(refreshToken),
+      expiry,
+    ]);
+    return normalizeTokenRow(result.rows[0]);
   }
 
   /**
@@ -56,8 +72,13 @@ class CalendarToken {
       WHERE user_id = $4
       RETURNING id, user_id, provider, access_token, refresh_token, expiry, created_at, updated_at
     `;
-    const result = await pool.query(query, [accessToken, refreshToken, expiry, userId]);
-    return result.rows[0] || null;
+    const result = await pool.query(query, [
+      encryptToken(accessToken),
+      encryptToken(refreshToken),
+      expiry,
+      userId,
+    ]);
+    return normalizeTokenRow(result.rows[0] || null);
   }
 
   /**

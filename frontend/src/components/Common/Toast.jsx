@@ -3,10 +3,10 @@ import { useSelector, useDispatch } from 'react-redux';
 import { removeNotification } from '../../store/slices/notificationsSlice';
 
 const typeStyles = {
-  success: 'bg-green-800 border-green-600',
-  error: 'bg-red-900 border-red-700',
-  info: 'bg-indigo-900 border-indigo-700',
-  warning: 'bg-yellow-900 border-yellow-700',
+  success: 'border-emerald-400/40 bg-emerald-950/80 text-emerald-100',
+  error: 'border-red-400/40 bg-red-950/80 text-red-100',
+  info: 'border-emerald-400/40 bg-emerald-950/80 text-emerald-100',
+  warning: 'border-amber-400/40 bg-amber-950/80 text-amber-100',
 };
 
 function ToastItem({ notification, onDismiss }) {
@@ -17,12 +17,12 @@ function ToastItem({ notification, onDismiss }) {
 
   return (
     <div
-      className={`flex items-center gap-3 rounded-lg border px-4 py-3 shadow-lg ${typeStyles[notification.type] || typeStyles.info}`}
+      className={`flex items-center gap-3 rounded-xl border px-4 py-3 shadow-[0_18px_40px_-24px_rgba(15,23,42,1)] backdrop-blur ${typeStyles[notification.type] || typeStyles.info}`}
     >
-      <span className="flex-1 text-sm text-gray-100">{notification.message}</span>
+      <span className="flex-1 text-sm">{notification.message}</span>
       <button
         onClick={() => onDismiss(notification.id)}
-        className="text-gray-300 hover:text-white"
+        className="text-current/75 transition hover:text-current"
       >
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -43,7 +43,7 @@ export default function Toast() {
   if (notifications.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 w-80">
+    <div className="fixed right-4 top-4 z-[100] flex w-80 flex-col gap-2">
       {notifications.map((n) => (
         <ToastItem key={n.id} notification={n} onDismiss={handleDismiss} />
       ))}

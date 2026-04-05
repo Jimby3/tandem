@@ -6,6 +6,27 @@ dotenv.config();
 
 const { Pool } = pg;
 
+function getTargetDatabaseName() {
+  if (process.env.DATABASE_URL) {
+    try {
+      return new URL(process.env.DATABASE_URL).pathname.replace(/^\//, '');
+    } catch {
+      return '';
+    }
+  }
+  return process.env.DB_NAME || process.env.POSTGRES_DB || '';
+}
+
+const targetDatabase = getTargetDatabaseName();
+const mustUseTestDatabase = process.env.TANDEM_TEST_DB_REQUIRED !== '0';
+
+if (mustUseTestDatabase && !targetDatabase.toLowerCase().includes('test')) {
+  throw new Error(
+    `[tests/setup] Refusing to run destructive test cleanup against non-test database "${targetDatabase || '(unknown)'}". ` +
+      'Set DATABASE_URL/DB_NAME to a dedicated test database.'
+  );
+}
+
 // Use a test database (same credentials, different DB name or same DB with cleanup)
 const pool = new Pool(
   process.env.DATABASE_URL
@@ -15,7 +36,7 @@ const pool = new Pool(
         port: parseInt(process.env.DB_PORT || '5432', 10),
         database: process.env.DB_NAME || 'tandem_db',
         user: process.env.DB_USER || 'tandem',
-        password: process.env.DB_PASSWORD || '',
+        password: String(process.env.DB_PASSWORD || ''),
       }
 );
 
@@ -31,6 +52,7 @@ export async function cleanDatabase() {
     DELETE FROM scheduled_activities;
     DELETE FROM activity_scores;
     DELETE FROM activity_tags;
+    DELETE FROM deletion_requests;
     DELETE FROM notifications;
     DELETE FROM suggestions;
     DELETE FROM remember_entries;
