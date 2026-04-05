@@ -22,10 +22,10 @@ function computePhase(session, userId) {
 
 // ── Thunks ───────────────────────────────────────────────────────────────────
 
-export const createTinderSession = createAsyncThunk('tinder/create', async (filters, { getState, rejectWithValue }) => {
+export const createTinderSession = createAsyncThunk('tinder/create', async ({ filters, sessionType = 'activity' }, { getState, rejectWithValue }) => {
   try {
-    const res = await api.post('/tinder', { filters });
-    return { session: res.data, userId: getState().auth.userId };
+    const res = await api.post('/tinder', { filters, session_type: sessionType });
+    return { session: res.data, userId: getState().auth.userId, sessionType };
   } catch (err) {
     return rejectWithValue(err.response?.data?.error || 'Failed to create session');
   }
@@ -100,6 +100,7 @@ const initialState = {
   session: null,
   currentIndex: 0,
   phase: 'idle', // idle | lobby | swiping | waiting_partner | finalists | tournament | results
+  sessionType: 'activity', // 'activity' | 'watch'
   loading: false,
   error: null,
 };
@@ -172,6 +173,7 @@ const tinderSlice = createSlice({
     builder.addCase(createTinderSession.fulfilled, (state, action) => {
       state.loading = false;
       state.session = action.payload.session;
+      state.sessionType = action.payload.sessionType;
       state.phase = 'lobby';
       state.currentIndex = 0;
     });
@@ -182,6 +184,7 @@ const tinderSlice = createSlice({
       if (action.payload) {
         const { session, userId } = action.payload;
         state.session = session;
+        state.sessionType = session.session_type || 'activity';
         state.phase = computePhase(session, userId);
       }
     });
