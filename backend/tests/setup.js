@@ -41,6 +41,7 @@ export async function cleanDatabase() {
     DELETE FROM remember_entries;
     DELETE FROM activities;
     DELETE FROM tags WHERE is_predefined = false;
+    DELETE FROM watch_items;
     DELETE FROM users;
   `);
 }

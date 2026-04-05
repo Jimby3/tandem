@@ -32,4 +32,8 @@ export const config = {
   notifications: {
     digestHour: Number.parseInt(process.env.NOTIFICATION_DIGEST_LOCAL_HOUR || '8', 10),
   },
+  plex: {
+    url: (process.env.PLEX_URL || '').trim(),
+    token: (process.env.PLEX_TOKEN || '').trim(),
+  },
 };
