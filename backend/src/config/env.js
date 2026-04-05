@@ -38,4 +38,8 @@ export const config = {
     retentionFiles: Number.parseInt(process.env.AUTO_BACKUP_RETENTION_FILES || '168', 10),
     dockerContainer: (process.env.AUTO_BACKUP_DOCKER_CONTAINER || 'tandem_db').trim(),
   },
+  plex: {
+    url: (process.env.PLEX_URL || '').trim(),
+    token: (process.env.PLEX_TOKEN || '').trim(),
+  },
 };

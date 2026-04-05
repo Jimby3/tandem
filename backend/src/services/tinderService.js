@@ -1,5 +1,6 @@
 // backend/src/services/tinderService.js
 import pool from '../config/database.js';
+import { syncAndFilter } from './plexService.js';
 
 /**
  * Create a new Tinder session with filters.
@@ -8,20 +9,34 @@ import pool from '../config/database.js';
  * @param {{ tags?: string[], effort_level?: string, location_type?: string, max_distance?: number }} filters
  * @returns {Promise<object>} session with activities array
  */
-export async function createSession(userId, filters = {}) {
+export async function createSession(userId, filters = {}, sessionType = 'activity') {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
     const sessionResult = await client.query(
-      `INSERT INTO tinder_sessions (created_by_user_id, status, filters)
-       VALUES ($1, 'Waiting', $2)
+      `INSERT INTO tinder_sessions (created_by_user_id, status, filters, session_type)
+       VALUES ($1, 'Waiting', $2, $3)
        RETURNING *`,
-      [userId, JSON.stringify(filters)]
+      [userId, JSON.stringify(filters), sessionType]
     );
     const session = sessionResult.rows[0];
 
-    // Build query for matching activities
+    if (sessionType === 'watch') {
+      const watchItems = await syncAndFilter(filters);
+      for (const item of watchItems) {
+        await client.query(
+          `INSERT INTO tinder_session_activities (session_id, watch_item_id, round)
+           VALUES ($1, $2, 1)`,
+          [session.id, item.id]
+        );
+      }
+      await client.query('COMMIT');
+      session.activities = watchItems;
+      return session;
+    }
+
+    // ── Activity session (existing logic) ────────────────────────────────────
     const params = [userId];
     const conditions = [
       `(a.privacy = 'Shared' OR a.created_by_user_id = $1)`,
@@ -43,7 +58,6 @@ export async function createSession(userId, filters = {}) {
       conditions.push(`(a.distance_miles IS NULL OR a.distance_miles <= $${params.length})`);
     }
 
-    let tagJoin = '';
     if (filters.tags && filters.tags.length > 0) {
       params.push(filters.tags);
       conditions.push(
@@ -73,7 +87,6 @@ export async function createSession(userId, filters = {}) {
       params
     );
 
-    // Insert activities into session
     for (let i = 0; i < activitiesResult.rows.length; i++) {
       await client.query(
         `INSERT INTO tinder_session_activities (session_id, activity_id, round)
@@ -83,7 +96,6 @@ export async function createSession(userId, filters = {}) {
     }
 
     await client.query('COMMIT');
-
     session.activities = activitiesResult.rows;
     return session;
   } catch (err) {
@@ -131,18 +143,31 @@ export async function joinSession(sessionId, userId) {
   session.status = 'Active';
 
   // Fetch session activities with details
-  const activitiesResult = await pool.query(
-    `SELECT a.id, a.title, a.description, a.effort_level, a.location_type,
-            a.distance_miles, a.duration_minutes,
-            tsa.id AS tsa_id, tsa.round, tsa.user1_vote, tsa.user2_vote
-     FROM tinder_session_activities tsa
-     JOIN activities a ON a.id = tsa.activity_id
-     WHERE tsa.session_id = $1
-     ORDER BY tsa.id`,
-    [sessionId]
-  );
-
-  session.activities = activitiesResult.rows;
+  let joinActivitiesResult;
+  if (session.session_type === 'watch') {
+    joinActivitiesResult = await pool.query(
+      `SELECT wi.id, wi.title, wi.summary AS description, wi.type, wi.genres,
+              wi.duration_minutes, wi.poster_url, wi.year,
+              tsa.id AS tsa_id, tsa.round, tsa.user1_vote, tsa.user2_vote
+       FROM tinder_session_activities tsa
+       JOIN watch_items wi ON wi.id = tsa.watch_item_id
+       WHERE tsa.session_id = $1
+       ORDER BY tsa.id`,
+      [sessionId]
+    );
+  } else {
+    joinActivitiesResult = await pool.query(
+      `SELECT a.id, a.title, a.description, a.effort_level, a.location_type,
+              a.distance_miles, a.duration_minutes,
+              tsa.id AS tsa_id, tsa.round, tsa.user1_vote, tsa.user2_vote
+       FROM tinder_session_activities tsa
+       JOIN activities a ON a.id = tsa.activity_id
+       WHERE tsa.session_id = $1
+       ORDER BY tsa.id`,
+      [sessionId]
+    );
+  }
+  session.activities = joinActivitiesResult.rows;
   return session;
 }
 
@@ -173,7 +198,7 @@ export async function castVote(sessionId, activityId, userId, vote) {
   const updateResult = await pool.query(
     `UPDATE tinder_session_activities
      SET ${voteColumn} = $1
-     WHERE session_id = $2 AND activity_id = $3
+     WHERE session_id = $2 AND COALESCE(activity_id, watch_item_id) = $3
      RETURNING *`,
     [vote, sessionId, activityId]
   );
@@ -209,22 +234,35 @@ export async function getSession(sessionId) {
 
   const session = sessionResult.rows[0];
 
-  const activitiesResult = await pool.query(
-    `SELECT a.id, a.title, a.description, a.effort_level, a.location_type,
-            a.distance_miles, a.duration_minutes,
-            tsa.id AS tsa_id, tsa.round, tsa.user1_vote, tsa.user2_vote, tsa.final_score,
-            (
-              SELECT COALESCE(json_agg(t.name ORDER BY t.name), '[]'::json)
-              FROM activity_tags at_sub JOIN tags t ON t.id = at_sub.tag_id
-              WHERE at_sub.activity_id = a.id
-            ) AS tags
-     FROM tinder_session_activities tsa
-     JOIN activities a ON a.id = tsa.activity_id
-     WHERE tsa.session_id = $1
-     ORDER BY tsa.id`,
-    [sessionId]
-  );
-
+  let activitiesResult;
+  if (session.session_type === 'watch') {
+    activitiesResult = await pool.query(
+      `SELECT wi.id, wi.title, wi.summary AS description, wi.type, wi.genres,
+              wi.duration_minutes, wi.poster_url, wi.year,
+              tsa.id AS tsa_id, tsa.round, tsa.user1_vote, tsa.user2_vote, tsa.final_score
+       FROM tinder_session_activities tsa
+       JOIN watch_items wi ON wi.id = tsa.watch_item_id
+       WHERE tsa.session_id = $1
+       ORDER BY tsa.id`,
+      [sessionId]
+    );
+  } else {
+    activitiesResult = await pool.query(
+      `SELECT a.id, a.title, a.description, a.effort_level, a.location_type,
+              a.distance_miles, a.duration_minutes,
+              tsa.id AS tsa_id, tsa.round, tsa.user1_vote, tsa.user2_vote, tsa.final_score,
+              (
+                SELECT COALESCE(json_agg(t.name ORDER BY t.name), '[]'::json)
+                FROM activity_tags at_sub JOIN tags t ON t.id = at_sub.tag_id
+                WHERE at_sub.activity_id = a.id
+              ) AS tags
+       FROM tinder_session_activities tsa
+       JOIN activities a ON a.id = tsa.activity_id
+       WHERE tsa.session_id = $1
+       ORDER BY tsa.id`,
+      [sessionId]
+    );
+  }
   session.activities = activitiesResult.rows;
   return session;
 }
@@ -240,7 +278,7 @@ export async function submitFinalScore(sessionId, activityId, score) {
   const result = await pool.query(
     `UPDATE tinder_session_activities
      SET final_score = COALESCE(final_score, 0) + $1
-     WHERE session_id = $2 AND activity_id = $3
+     WHERE session_id = $2 AND COALESCE(activity_id, watch_item_id) = $3
      RETURNING *`,
     [score, sessionId, activityId]
   );
@@ -268,14 +306,25 @@ export async function completeSession(sessionId) {
     );
 
     // Get the winner (highest final_score among activities where either voted yes)
+    const sessionForWinner = await client.query('SELECT session_type FROM tinder_sessions WHERE id = $1', [sessionId]);
+    const isWatch = sessionForWinner.rows[0]?.session_type === 'watch';
+
     const winnerResult = await client.query(
-      `SELECT tsa.*, a.title
-       FROM tinder_session_activities tsa
-       JOIN activities a ON a.id = tsa.activity_id
-       WHERE tsa.session_id = $1
-         AND (tsa.user1_vote = 'yes' OR tsa.user2_vote = 'yes')
-       ORDER BY tsa.final_score DESC NULLS LAST
-       LIMIT 1`,
+      isWatch
+        ? `SELECT tsa.*, wi.title
+           FROM tinder_session_activities tsa
+           JOIN watch_items wi ON wi.id = tsa.watch_item_id
+           WHERE tsa.session_id = $1
+             AND (tsa.user1_vote = 'yes' OR tsa.user2_vote = 'yes')
+           ORDER BY tsa.final_score DESC NULLS LAST
+           LIMIT 1`
+        : `SELECT tsa.*, a.title
+           FROM tinder_session_activities tsa
+           JOIN activities a ON a.id = tsa.activity_id
+           WHERE tsa.session_id = $1
+             AND (tsa.user1_vote = 'yes' OR tsa.user2_vote = 'yes')
+           ORDER BY tsa.final_score DESC NULLS LAST
+           LIMIT 1`,
       [sessionId]
     );
 
@@ -401,15 +450,14 @@ export async function startTournament(sessionId) {
     }
 
     const finalistsResult = await client.query(
-      `SELECT tsa.activity_id
+      `SELECT COALESCE(tsa.activity_id, tsa.watch_item_id) AS item_id
        FROM tinder_session_activities tsa
        WHERE tsa.session_id = $1
          AND (tsa.user1_vote = 'yes' OR tsa.user2_vote = 'yes')
        ORDER BY RANDOM()`,
       [sessionId]
     );
-
-    const ids = finalistsResult.rows.map((r) => r.activity_id);
+    const ids = finalistsResult.rows.map((r) => r.item_id);
 
     if (ids.length === 0) {
       // No finalists — just complete with no winner

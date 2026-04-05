@@ -1,8 +1,13 @@
 // backend/tests/setup.js
 import pg from 'pg';
 import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-dotenv.config();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const { Pool } = pg;
 
@@ -58,6 +63,7 @@ export async function cleanDatabase() {
     DELETE FROM remember_entries;
     DELETE FROM activities;
     DELETE FROM tags WHERE is_predefined = false;
+    DELETE FROM watch_items;
     DELETE FROM users;
   `);
 }

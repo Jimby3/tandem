@@ -16,11 +16,13 @@ import {
 
 export async function create(req, res, next) {
   try {
-    const session = await createSession(req.user.id, req.body.filters || {});
+    const sessionType = req.body.session_type || 'activity';
+    const session = await createSession(req.user.id, req.body.filters || {}, sessionType);
     const io = req.app.get('io');
     broadcastToAll(io, 'tinderSessionCreated', session);
     return res.status(201).json(session);
   } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
     next(err);
   }
 }

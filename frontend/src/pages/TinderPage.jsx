@@ -11,7 +11,7 @@ import { castTinderVote, nextCard, resetTinder, cancelTinderSession, doneSwiping
 
 export default function TinderPage() {
   const dispatch = useDispatch();
-  const { session, phase, currentIndex } = useSelector((state) => state.tinder);
+  const { session, phase, currentIndex, sessionType } = useSelector((state) => state.tinder);
   const doneDispatched = useRef(false);
 
   const activities = session?.activities || [];
@@ -40,22 +40,28 @@ export default function TinderPage() {
   };
 
   return (
-    <div className="page-shell space-y-4">
-      <div className="flex items-center justify-end">
-        {phase !== 'idle' && (
-          <button
-            onClick={() => {
-              if (session?.id) {
-                dispatch(cancelTinderSession(session.id));
-              } else {
-                dispatch(resetTinder());
-              }
-            }}
-            className="btn-secondary"
-          >
-            Reset
-          </button>
-        )}
+    <div className="min-h-screen bg-gray-950 pb-24 flex flex-col">
+      <div className="mx-auto w-full max-w-2xl px-4 pt-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-100">Decide</h1>
+            <p className="mt-1 text-sm text-gray-400">Swipe to decide what to do</p>
+          </div>
+          {phase !== 'idle' && (
+            <button
+              onClick={() => {
+                if (session?.id) {
+                  dispatch(cancelTinderSession(session.id));
+                } else {
+                  dispatch(resetTinder());
+                }
+              }}
+              className="rounded-lg border border-gray-700 px-3 py-1.5 text-xs text-gray-400 hover:bg-gray-800"
+            >
+              Reset
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col items-center justify-center pb-8">
@@ -66,7 +72,7 @@ export default function TinderPage() {
             <div className="text-sm text-slate-500">
               {currentIndex + 1} / {activities.length}
             </div>
-            <SwipeCard activity={currentActivity} onVote={handleVote} />
+            <SwipeCard activity={currentActivity} sessionType={sessionType} onVote={handleVote} />
           </div>
         )}
 
