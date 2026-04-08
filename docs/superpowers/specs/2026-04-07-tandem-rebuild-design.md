@@ -94,8 +94,26 @@ Create, edit, delete activities. Fields: title, description, tags, effort level,
 **Scoring**
 Both partners score independently (1–10). Scores hidden until both submit. Activity advances to "ready to schedule" once both scored.
 
-**Right Now Mode**
-Tinder-style tournament session. Filters optional (tags, effort, location). Paired matchups, swipe to vote, advance winners, end with a single pick. Both partners participate in real-time.
+**Right Now Mode (Decision Engine)**
+A generic, extensible decision engine. The Right Now tab is a launcher — you pick a mode, configure optional filters, and enter a shared swipe session. The engine handles all session mechanics: pairing items, real-time sync, voting, bracket advancement, and winner selection. Each mode plugs in independently.
+
+Built-in modes at launch:
+- **Activities** — swipe through your scored activity list with tag/effort/location filters
+- **Watch Together** — browse your Plex library and swipe to pick something to watch
+
+Each mode implements a TypeScript interface:
+```typescript
+interface DecisionMode {
+  type: string                                    // unique identifier
+  label: string                                   // "Pick an Activity", "Watch Together"
+  icon: string
+  fetchItems(filters?: unknown): Promise<DecisionItem[]>
+  renderCard(item: DecisionItem): Component       // Svelte component
+  onWinner(winner: DecisionItem): void            // what happens after a pick
+}
+```
+
+New modes can be added by implementing this interface — the session engine, swipe UI, and bracket logic require no changes.
 
 **Scheduling**
 Propose a date/time for a ready activity. Partner accepts or declines from Requests tab. On acceptance: activity moves to "scheduled", event written to both Google Calendars. Either partner can cancel (returns to ready, calendar event deleted). Auto-completes when scheduled time passes. Countdown widget on Home screen.
@@ -104,7 +122,7 @@ Propose a date/time for a ready activity. Partner accepts or declines from Reque
 Write scheduled activities to both partners' Google Calendars on confirmation. Delete event on cancellation or completion. OAuth tokens stored per user, refresh automatically.
 
 **Watch Together**
-Browse Plex library and run a Right Now-style swipe session to pick something to watch. Session type: `watch`. Same tournament flow as activities.
+A built-in Decision Mode. Browses your Plex library and feeds items into the Right Now engine. Card renderer shows poster, title, year, rating. On winner: no lifecycle side effects (no scheduling, no scoring) — just a pick.
 
 **Notifications**
 Web Push built correctly from day one:
@@ -186,16 +204,14 @@ schedules
 deletion_requests
   id, activity_id, requested_by, status, created_at
 
-tinder_sessions
-  id, session_type (activities | watch), filters, status, created_at
+decision_sessions
+  id, mode (string — e.g. "activities", "watch"), filters (jsonb), status, created_at
 
-tinder_session_activities
-  id, session_id, activity_id, round, votes
-  -- activity sessions only; activity_id references activities table
-
-watch_session_items
-  id, session_id, plex_rating_key, title, thumb, round, votes
-  -- watch sessions only; plex_rating_key is Plex's unique item identifier
+decision_items
+  id, session_id, mode, item_id (nullable), item_data (jsonb), round, votes
+  -- item_id: FK to activities.id for activity mode, null for other modes
+  -- item_data: mode-specific snapshot (plex metadata, activity snapshot, etc.)
+  -- jsonb allows each mode to store what it needs without schema changes
 
 push_subscriptions
   id, user_id, subscription_json, created_at
@@ -214,7 +230,7 @@ Socket.io scoped to both users. Key events:
 - `activityCreated`, `activityUpdated`, `activityDeleted`
 - `scheduleProposed`, `scheduleConfirmed`, `scheduleCancelled`, `scheduleAutoCompleted`
 - `scoreCast`
-- `tinderSessionUpdated`, `tinderVoteCast`, `tinderSessionComplete`
+- `decisionSessionUpdated`, `decisionVoteCast`, `decisionSessionComplete`
 
 Svelte stores subscribe directly: `socket.on('event', () => store.update(...))`. No thunk layer.
 
