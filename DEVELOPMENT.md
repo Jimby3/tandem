@@ -58,9 +58,13 @@ npm run migrate
 ## Running Tests
 
 ```bash
-# Backend tests
+# Backend fast/unit tests (default)
 cd backend
 npm test
+
+# Backend DB integration tests (destructive; requires DB access)
+cd backend
+npm run test:db
 
 # Frontend tests
 cd frontend

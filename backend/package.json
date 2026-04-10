@@ -9,7 +9,8 @@
     "dev": "nodemon src/app.js",
     "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
-    "test": "NODE_ENV=test TANDEM_TEST_DB_REQUIRED=0 NODE_OPTIONS='--experimental-vm-modules' jest --runInBand"
+    "test": "NODE_ENV=test TANDEM_TEST_DB_REQUIRED=0 NODE_OPTIONS='--experimental-vm-modules' jest --runInBand --testPathIgnorePatterns=activities.test.js --testPathIgnorePatterns=scores.test.js --testPathIgnorePatterns=tinder.test.js --testPathIgnorePatterns=deletion-requests.test.js --testPathIgnorePatterns=plexService.test.js",
+    "test:db": "NODE_ENV=test TANDEM_TEST_DB_REQUIRED=0 RUN_DB_TESTS=1 NODE_OPTIONS='--experimental-vm-modules' jest --runInBand tests/activities.test.js tests/scores.test.js tests/tinder.test.js tests/deletion-requests.test.js tests/plexService.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

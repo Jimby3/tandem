@@ -149,6 +149,7 @@ describe('Calendar OAuth API', () => {
         code: 'abc',
         state: JSON.stringify({ userId: 42, csrf: signedState, timezone: 'Asia/Tokyo' }),
       },
+      get: () => null,
     };
     const res = createMockRes();
 
