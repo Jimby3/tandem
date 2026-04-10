@@ -1,0 +1,4 @@
+2026-04-10 rebuild-groundup completion
+- branch: rebuild-groundup
+- commit: cbfd37d
+- note: Stabilized test entrypoint and fixed OAuth callback test mock before main-branch replacement.
