@@ -72,6 +72,26 @@ export function parsePlexItems(xml: string, plexUrl: string, plexToken = ''): De
 	return items;
 }
 
+async function fetchPlexSectionKeys(baseUrl: string, plexToken: string): Promise<string[]> {
+	const response = await fetch(
+		`${baseUrl}/library/sections?X-Plex-Token=${encodeURIComponent(plexToken)}`,
+		{ headers: { Accept: 'application/xml' } }
+	);
+
+	if (!response.ok) {
+		throw new Error(`Plex sections returned status ${response.status}`);
+	}
+
+	const xml = await response.text();
+	const keys: string[] = [];
+	const sectionRegex = /<Directory\b[^>]*\bkey="([^"]+)"[^>]*>/gi;
+	let match: RegExpExecArray | null;
+	while ((match = sectionRegex.exec(xml)) !== null) {
+		keys.push(match[1]);
+	}
+	return keys;
+}
+
 export async function fetchPlexLibrary(): Promise<DecisionModeItem[]> {
 	const plexUrl = env.PLEX_URL?.trim();
 	const plexToken = env.PLEX_TOKEN?.trim();
@@ -84,19 +104,26 @@ export async function fetchPlexLibrary(): Promise<DecisionModeItem[]> {
 	const baseUrl = plexUrl.replace(/\/+$/, '');
 
 	try {
-		const response = await fetch(
-			`${baseUrl}/library/sections/all/allLeaves?X-Plex-Token=${encodeURIComponent(plexToken)}`,
-			{
-				headers: { Accept: 'application/xml' }
-			}
+		const sectionKeys = await fetchPlexSectionKeys(baseUrl, plexToken);
+
+		const results = await Promise.all(
+			sectionKeys.map(async (key) => {
+				const response = await fetch(
+					`${baseUrl}/library/sections/${encodeURIComponent(key)}/all?X-Plex-Token=${encodeURIComponent(plexToken)}`,
+					{ headers: { Accept: 'application/xml' } }
+				);
+
+				if (!response.ok) {
+					console.warn(`Plex section ${key} returned status ${response.status}`);
+					return [];
+				}
+
+				const xml = await response.text();
+				return parsePlexItems(xml, baseUrl, plexToken);
+			})
 		);
 
-		if (!response.ok) {
-			throw new Error(`Plex returned status ${response.status}`);
-		}
-
-		const xml = await response.text();
-		return parsePlexItems(xml, baseUrl, plexToken);
+		return results.flat();
 	} catch (error) {
 		console.error('Plex fetch failed:', error);
 		return [];
