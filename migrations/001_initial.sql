@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS _migrations (
+	filename TEXT PRIMARY KEY,
+	applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS users (
+	id BIGSERIAL PRIMARY KEY,
+	username TEXT NOT NULL UNIQUE,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	pin_hash TEXT NOT NULL,
+	google_calendar_token JSONB
+);

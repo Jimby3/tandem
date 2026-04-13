@@ -1,23 +1,20 @@
 services:
   db:
-    image: postgres:14-alpine
+    image: postgres:16-alpine
     container_name: tandem_db
-    restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_DB: tandem
+      POSTGRES_USER: tandem
+      POSTGRES_PASSWORD: tandem_dev
     ports:
       - "5432:5432"
     volumes:
-      - tandem_pgdata:/var/lib/postgresql/data
+      - tandem_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U tandem -d tandem"]
+      interval: 5s
       timeout: 5s
       retries: 5
-      start_period: 30s
-
 volumes:
-  tandem_pgdata:
+  tandem_pg_data:
     driver: local

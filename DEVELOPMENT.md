@@ -7,18 +7,16 @@
 ./tandem.sh start
 ```
 
-This is the recommended startup path. It starts Postgres, frees ports `3000/5000` if stale processes are holding them, and starts backend/frontend under PM2.
+This starts the DB container (if not running) and launches the SvelteKit app under PM2.
 
 **Access the app:**
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:5000
+- App: http://localhost:3000
 
 ## What's Running
 
 - **Database**: PostgreSQL in Docker (`tandem_db`, port 5432)
-- **Backend**: Node.js with nodemon (auto-reload on file changes)
-- **Frontend**: Vite dev server with hot module reload
-- **App runtime**: Local Node processes (not app containers)
+- **App**: SvelteKit with Vite HMR (frontend + API routes in one process)
+- **Runtime**: Local Node process via PM2
 
 ## Stop Everything
 
@@ -26,47 +24,58 @@ This is the recommended startup path. It starts Postgres, frees ports `3000/5000
 ./tandem.sh stop
 ```
 
-## Recover From Port Conflicts
-
-If nodemon or Vite reports address-in-use errors, run:
+## Restart App
 
 ```bash
 ./tandem.sh restart
 ```
 
-This reclaims ports `3000/5000` and restarts both app processes cleanly.
-
 ## Why This Setup?
 
-Simple and fast:
-- ✅ Frontend hot reload (instant changes)
-- ✅ Backend auto-restart (nodemon watches files)
-- ✅ No container rebuilds
-- ✅ Direct debugging in your terminal
+- Single process — no separate frontend/backend
+- Vite HMR for instant frontend changes
+- SvelteKit server routes for API (no Express)
+- No container rebuilds needed
 
-## Database Connection
+## Database
 
-Backend connects to PostgreSQL at `localhost:5432` (configured in `.env`).
+PostgreSQL runs in Docker. App connects via `DATABASE_URL` in `.env`.
 
-## Running Migrations
-
+**Run migrations:**
 ```bash
-cd backend
-npm run migrate
+./tandem.sh migrate
+# or: npm run db:migrate
+```
+
+**Reset DB (dev only):**
+```bash
+npm run db:reset
+```
+
+**Seed users:**
+```bash
+npm run db:seed
 ```
 
 ## Running Tests
 
 ```bash
-# Backend fast/unit tests (default)
-cd backend
 npm test
+```
 
-# Backend DB integration tests (destructive; requires DB access)
-cd backend
-npm run test:db
+## Project Structure
 
-# Frontend tests
-cd frontend
-npm test
+```
+src/
+├── routes/
+│   ├── (app)/        # Protected app pages
+│   ├── api/          # REST + Socket.io API endpoints
+│   └── login/
+├── lib/
+│   ├── server/       # Server-only code (DB, services, push)
+│   ├── components/   # Svelte UI components
+│   └── stores/       # Svelte stores
+static/               # Static assets + service worker
+migrations/           # SQL migration files
+scripts/              # DB utilities (migrate, seed, reset)
 ```

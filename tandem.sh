@@ -31,57 +31,52 @@ free_port() {
 
 case "$1" in
   start)
-    echo "Starting Tandem (local backend + frontend, Docker DB)..."
+    echo "Starting Tandem (local app + Docker DB)..."
     cd "$PROJECT_ROOT"
-    docker-compose up -d  # Start PostgreSQL container
 
-    # Avoid EADDRINUSE when stale processes are holding dev ports.
+    # Start DB container if not already running
+    docker start tandem_db 2>/dev/null || docker-compose up -d
+
     free_port 3000
-    free_port 5000
 
-    # Ensure clean PM2 state before (re)starting.
-    pm2 delete tandem-backend tandem-frontend >/dev/null 2>&1 || true
-    pm2 start ecosystem.config.cjs --only tandem-backend,tandem-frontend
+    pm2 delete tandem >/dev/null 2>&1 || true
+    pm2 start ecosystem.config.cjs --only tandem
     pm2 save
     ;;
   stop)
     echo "Stopping Tandem..."
     cd "$PROJECT_ROOT"
-    pm2 stop all
-    docker-compose down  # Stop PostgreSQL container
+    pm2 stop tandem
+    docker-compose down
     ;;
   restart)
     echo "Restarting Tandem..."
     cd "$PROJECT_ROOT"
     free_port 3000
-    free_port 5000
-    pm2 restart tandem-backend tandem-frontend
+    pm2 restart tandem
     ;;
   logs)
-    pm2 logs
+    pm2 logs tandem
     ;;
   status)
     cd "$PROJECT_ROOT"
     pm2 list
     docker-compose ps
     ;;
-  backend)
-    pm2 logs tandem-backend
-    ;;
-  frontend)
-    pm2 logs tandem-frontend
+  migrate)
+    cd "$PROJECT_ROOT"
+    npm run db:migrate
     ;;
   *)
-    echo "Usage: ./tandem.sh {start|stop|restart|logs|status|backend|frontend}"
+    echo "Usage: ./tandem.sh {start|stop|restart|logs|status|migrate}"
     echo ""
     echo "Commands:"
-    echo "  start     - Start Docker DB + local backend/frontend (PM2)"
-    echo "  stop      - Stop backend/frontend and DB"
-    echo "  restart   - Restart backend and frontend (keeps DB running)"
-    echo "  logs      - View all logs"
+    echo "  start     - Start Docker DB + local app (PM2)"
+    echo "  stop      - Stop app and DB"
+    echo "  restart   - Restart app (keeps DB running)"
+    echo "  logs      - View app logs"
     echo "  status    - Show PM2 process status + DB container status"
-    echo "  backend   - View backend logs only"
-    echo "  frontend  - View frontend logs only"
+    echo "  migrate   - Run pending DB migrations"
     exit 1
     ;;
 esac

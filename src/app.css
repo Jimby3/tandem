@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+	html {
+		@apply bg-stone-950 text-stone-100;
+	}
+
+	* {
+		box-sizing: border-box;
+	}
+
+	body {
+		@apply min-h-screen bg-stone-950 text-stone-100 antialiased;
+	}
+}
+
+@layer components {
+	.card {
+		@apply rounded-2xl border border-stone-800/80 bg-stone-900/80 p-6 shadow-card backdrop-blur;
+	}
+
+	.btn-primary {
+		@apply inline-flex items-center justify-center rounded-xl bg-warm-500 px-4 py-2 font-medium text-stone-950 shadow-warm transition hover:bg-warm-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warm-300;
+	}
+
+	.btn-ghost {
+		@apply inline-flex items-center justify-center rounded-xl border border-stone-700 bg-transparent px-4 py-2 font-medium text-stone-100 transition hover:border-warm-400 hover:text-warm-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warm-300;
+	}
+}
