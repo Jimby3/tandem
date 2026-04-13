@@ -3,127 +3,160 @@ import type { DecisionItem } from '$lib/types';
 
 type DecisionModeItem = Omit<DecisionItem, 'id' | 'session_id'>;
 
-const XML_ENTITY_MAP: Record<string, string> = {
-	'&amp;': '&',
-	'&quot;': '"',
-	'&apos;': "'",
-	'&#39;': "'",
-	'&lt;': '<',
-	'&gt;': '>'
+export type PlexLibraryMeta = {
+	types: Array<'movie' | 'show'>;
+	genres: string[];
 };
 
-function decodeXmlEntities(value: string) {
-	return value.replace(/&(amp|quot|apos|#39|lt|gt);/g, (entity) => XML_ENTITY_MAP[entity] ?? entity);
+export type WatchFilters = {
+	type?: 'movie' | 'show';
+	genres?: string[];
+	max_duration?: number;
+};
+
+type PlexSection = {
+	key: string;
+	type: string;
+	title: string;
+};
+
+type PlexMetadata = {
+	ratingKey: string;
+	title: string;
+	type: string;
+	year?: number;
+	thumb?: string;
+	summary?: string;
+	duration?: number;
+	contentRating?: string;
+	Genre?: Array<{ tag: string }>;
+};
+
+function plexCredentials() {
+	return {
+		url: env.PLEX_URL?.trim() ?? '',
+		token: env.PLEX_TOKEN?.trim() ?? ''
+	};
 }
 
-function escapeRegExp(value: string) {
-	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function isConfigured() {
+	const { url, token } = plexCredentials();
+	return Boolean(url && token);
 }
 
-function getAttribute(attributes: string, key: string) {
-	const escapedKey = escapeRegExp(key);
-	const match = new RegExp(`(?:^|\\s)${escapedKey}="([^"]*)"`, 'i').exec(attributes);
-	return match ? decodeXmlEntities(match[1]) : '';
+async function plexFetch(path: string) {
+	const { url, token } = plexCredentials();
+	const response = await fetch(`${url.replace(/\/+$/, '')}${path}?X-Plex-Token=${encodeURIComponent(token)}`, {
+		headers: { Accept: 'application/json' }
+	});
+	if (!response.ok) {
+		throw new Error(`Plex returned ${response.status} for ${path}`);
+	}
+	return response.json() as Promise<{ MediaContainer: Record<string, unknown> }>;
 }
 
-function toPositiveInt(value: string) {
-	const parsed = Number.parseInt(value, 10);
-	return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+function buildThumbUrl(thumbPath: string | undefined) {
+	if (!thumbPath) return '';
+	const { url, token } = plexCredentials();
+	const base = url.replace(/\/+$/, '');
+	const path = thumbPath.startsWith('/') ? thumbPath : `/${thumbPath}`;
+	return `${base}${path}?X-Plex-Token=${encodeURIComponent(token)}`;
 }
 
-function buildThumbUrl(plexUrl: string, thumbPath: string, plexToken: string) {
-	if (!thumbPath) {
-		return '';
+function toDecisionItem(item: PlexMetadata): DecisionModeItem {
+	return {
+		mode: 'watch',
+		item_id: null,
+		item_data: {
+			plex_key: item.ratingKey,
+			title: item.title,
+			type: item.type,
+			year: item.year ? String(item.year) : '',
+			thumb_url: buildThumbUrl(item.thumb),
+			content_rating: item.contentRating ?? '',
+			summary: item.summary ?? '',
+			genres: (item.Genre ?? []).map((g) => g.tag),
+			duration_minutes: item.duration ? Math.round(item.duration / 60000) : null
+		},
+		round: 1,
+		votes: 0,
+		eliminated: false
+	};
+}
+
+async function fetchSections(): Promise<PlexSection[]> {
+	const data = await plexFetch('/library/sections');
+	const dirs = data.MediaContainer.Directory as PlexSection[] | undefined;
+	return (dirs ?? []).filter((s) => s.type === 'movie' || s.type === 'show');
+}
+
+export async function getLibraryMeta(): Promise<PlexLibraryMeta> {
+	if (!isConfigured()) {
+		throw new Error('Plex is not configured — set PLEX_URL and PLEX_TOKEN');
 	}
 
-	const normalizedBaseUrl = plexUrl.replace(/\/+$/, '');
-	const normalizedThumbPath = thumbPath.startsWith('/') ? thumbPath : `/${thumbPath}`;
-	const tokenQuery = plexToken ? `?X-Plex-Token=${encodeURIComponent(plexToken)}` : '';
-	return `${normalizedBaseUrl}${normalizedThumbPath}${tokenQuery}`;
-}
+	const sections = await fetchSections();
+	const types = [...new Set(sections.map((s) => s.type as 'movie' | 'show'))];
 
-export function parsePlexItems(xml: string, plexUrl: string, plexToken = ''): DecisionModeItem[] {
-	const items: DecisionModeItem[] = [];
-	const videoRegex = /<Video\b([^>]*?)(?:\/>|>)/gi;
-	let match: RegExpExecArray | null;
-
-	while ((match = videoRegex.exec(xml)) !== null) {
-		const attributes = match[1];
-		const thumbPath = getAttribute(attributes, 'thumb');
-
-		items.push({
-			mode: 'watch',
-			item_id: null,
-			item_data: {
-				plex_key: getAttribute(attributes, 'ratingKey'),
-				title: getAttribute(attributes, 'title'),
-				year: getAttribute(attributes, 'year'),
-				thumb_url: buildThumbUrl(plexUrl, thumbPath, plexToken),
-				content_rating: getAttribute(attributes, 'contentRating'),
-				summary: getAttribute(attributes, 'summary'),
-				duration_ms: toPositiveInt(getAttribute(attributes, 'duration'))
-			},
-			round: 1,
-			votes: 0,
-			eliminated: false
-		});
-	}
-
-	return items;
-}
-
-async function fetchPlexSectionKeys(baseUrl: string, plexToken: string): Promise<string[]> {
-	const response = await fetch(
-		`${baseUrl}/library/sections?X-Plex-Token=${encodeURIComponent(plexToken)}`,
-		{ headers: { Accept: 'application/xml' } }
+	const genreSet = new Set<string>();
+	await Promise.all(
+		sections.map(async (section) => {
+			try {
+				const data = await plexFetch(`/library/sections/${section.key}/genre`);
+				const dirs = data.MediaContainer.Directory as Array<{ title: string }> | undefined;
+				(dirs ?? []).forEach((g) => genreSet.add(g.title));
+			} catch {
+				// skip sections that fail
+			}
+		})
 	);
 
-	if (!response.ok) {
-		throw new Error(`Plex sections returned status ${response.status}`);
-	}
-
-	const xml = await response.text();
-	const keys: string[] = [];
-	const sectionRegex = /<Directory\b[^>]*\bkey="([^"]+)"[^>]*>/gi;
-	let match: RegExpExecArray | null;
-	while ((match = sectionRegex.exec(xml)) !== null) {
-		keys.push(match[1]);
-	}
-	return keys;
+	return { types, genres: [...genreSet].sort() };
 }
 
-export async function fetchPlexLibrary(): Promise<DecisionModeItem[]> {
-	const plexUrl = env.PLEX_URL?.trim();
-	const plexToken = env.PLEX_TOKEN?.trim();
-
-	if (!plexUrl || !plexToken) {
+export async function fetchPlexLibrary(filters: WatchFilters = {}): Promise<DecisionModeItem[]> {
+	if (!isConfigured()) {
 		console.warn('PLEX_URL or PLEX_TOKEN not set — watch mode returning empty list');
 		return [];
 	}
 
-	const baseUrl = plexUrl.replace(/\/+$/, '');
-
 	try {
-		const sectionKeys = await fetchPlexSectionKeys(baseUrl, plexToken);
+		const sections = await fetchSections();
+		const targetSections = filters.type
+			? sections.filter((s) => s.type === filters.type)
+			: sections;
 
-		const results = await Promise.all(
-			sectionKeys.map(async (key) => {
-				const response = await fetch(
-					`${baseUrl}/library/sections/${encodeURIComponent(key)}/all?X-Plex-Token=${encodeURIComponent(plexToken)}`,
-					{ headers: { Accept: 'application/xml' } }
-				);
+		const allItems: PlexMetadata[] = [];
 
-				if (!response.ok) {
-					console.warn(`Plex section ${key} returned status ${response.status}`);
-					return [];
+		await Promise.all(
+			targetSections.map(async (section) => {
+				try {
+					const data = await plexFetch(`/library/sections/${section.key}/all`);
+					const metadata = data.MediaContainer.Metadata as PlexMetadata[] | undefined;
+					allItems.push(...(metadata ?? []));
+				} catch (err) {
+					console.warn(`Plex section ${section.key} failed:`, err);
 				}
-
-				const xml = await response.text();
-				return parsePlexItems(xml, baseUrl, plexToken);
 			})
 		);
 
-		return results.flat();
+		let filtered = allItems;
+
+		if (filters.genres && filters.genres.length > 0) {
+			const wantedGenres = filters.genres.map((g) => g.toLowerCase());
+			filtered = filtered.filter((item) =>
+				(item.Genre ?? []).some((g) => wantedGenres.includes(g.tag.toLowerCase()))
+			);
+		}
+
+		if (filters.max_duration) {
+			const maxMs = filters.max_duration * 60000;
+			filtered = filtered.filter((item) => !item.duration || item.duration <= maxMs);
+		}
+
+		// Shuffle and cap at 30
+		const shuffled = filtered.sort(() => Math.random() - 0.5).slice(0, 30);
+		return shuffled.map(toDecisionItem);
 	} catch (error) {
 		console.error('Plex fetch failed:', error);
 		return [];

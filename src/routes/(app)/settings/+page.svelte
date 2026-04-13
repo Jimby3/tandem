@@ -150,6 +150,37 @@
 		}
 	}
 
+	let suggestionText = '';
+	let suggestionBusy = false;
+	let suggestionError = '';
+	let suggestionSuccess = '';
+
+	async function submitSuggestion() {
+		if (!suggestionText.trim()) return;
+		suggestionBusy = true;
+		suggestionError = '';
+		suggestionSuccess = '';
+
+		try {
+			const response = await fetch('/api/suggestions', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ body: suggestionText.trim() })
+			});
+			if (!response.ok) {
+				suggestionError = 'Failed to submit. Try again.';
+				return;
+			}
+			suggestionText = '';
+			suggestionSuccess = 'Submitted — thanks!';
+		} catch {
+			suggestionError = 'Failed to submit. Try again.';
+		} finally {
+			suggestionBusy = false;
+		}
+	}
+
 	async function logout() {
 		logoutError = '';
 
@@ -250,6 +281,31 @@
 		{#if importError}
 			<p class="text-xs text-red-400">{importError}</p>
 		{/if}
+	</section>
+
+	<section class="card space-y-4 p-4">
+		<h2 class="font-semibold text-stone-200">Report a Bug / Suggestion</h2>
+		<textarea
+			class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 placeholder-stone-600 focus:border-warm-400 focus:outline-none"
+			rows={3}
+			placeholder="What's broken or what would you like to see?"
+			bind:value={suggestionText}
+			maxlength={2000}
+		></textarea>
+		{#if suggestionSuccess}
+			<p class="text-xs text-emerald-400">{suggestionSuccess}</p>
+		{/if}
+		{#if suggestionError}
+			<p class="text-xs text-red-400">{suggestionError}</p>
+		{/if}
+		<button
+			type="button"
+			class="btn-primary"
+			disabled={suggestionBusy || !suggestionText.trim()}
+			on:click={submitSuggestion}
+		>
+			{suggestionBusy ? 'Submitting…' : 'Submit'}
+		</button>
 	</section>
 
 	<button

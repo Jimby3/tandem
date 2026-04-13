@@ -1,5 +1,4 @@
 import pg from 'pg';
-import { env } from '$env/dynamic/private';
 
 declare global {
 	// eslint-disable-next-line no-var
@@ -7,13 +6,12 @@ declare global {
 }
 
 function createPool() {
-	const databaseUrl = env.DATABASE_URL || process.env.DATABASE_URL;
-	if (!databaseUrl) {
+	if (!process.env.DATABASE_URL) {
 		throw new Error('DATABASE_URL is required');
 	}
 
 	return new pg.Pool({
-		connectionString: databaseUrl,
+		connectionString: process.env.DATABASE_URL,
 		max: 10,
 		idleTimeoutMillis: 30000
 	});
