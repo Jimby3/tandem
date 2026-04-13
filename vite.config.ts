@@ -24,7 +24,9 @@ export function socketIoDevPlugin(
 export default defineConfig({
 	plugins: [sveltekit(), socketIoDevPlugin()],
 	server: {
-		port: 3000
+		port: 3000,
+		host: true,
+		allowedHosts: ['home-server.tail7ea870.ts.net']
 	},
 	test: {
 		include: ['src/**/*.{test,spec}.{js,ts}'],

@@ -52,9 +52,11 @@
 	export let busy = false;
 	export let showCancel = false;
 
-	const effortOptions: EffortLevel[] = ['low', 'medium', 'high'];
-	const locationOptions: LocationType[] = ['home', 'out'];
-	const statusOptions: ActivityStatus[] = ['scoring', 'ready', 'scheduled', 'done', 'archived'];
+	const effortOptions: { value: EffortLevel; label: string }[] = [
+		{ value: 'low', label: 'Low' },
+		{ value: 'medium', label: 'Medium' },
+		{ value: 'high', label: 'High' }
+	];
 
 	let title = '';
 	let description = '';
@@ -64,8 +66,8 @@
 	let duration_minutes = '';
 	let photo_url = '';
 	let scheduled_for = '';
-	let tagsText = '';
-	let existingTags: string[] = [];
+	let selectedTags: string[] = [];
+	let customTagInput = '';
 
 	$: title = value.title ?? '';
 	$: description = value.description ?? '';
@@ -75,52 +77,54 @@
 	$: duration_minutes = value.duration_minutes ? `${value.duration_minutes}` : '';
 	$: photo_url = value.photo_url ?? '';
 	$: scheduled_for = toLocalDatetimeInput(value.scheduled_for);
-	$: tagsText = toTagsText(value.tags ?? value.tag);
-	$: existingTags = normalizeTags(tagsText);
+	$: selectedTags = normalizeTags(value.tags ?? value.tag);
 
-	function toTagsText(tags: string[] | string | undefined) {
-		if (!tags) {
-			return '';
-		}
+	// Tags not in the user's existing list that are available to add
+	$: suggestedTags = availableTags.filter(
+		(t) => !selectedTags.includes(t.trim().toLowerCase())
+	);
 
-		if (Array.isArray(tags)) {
-			return tags.join(', ');
-		}
-
-		return tags;
+	function normalizeTags(tags: string[] | string | undefined): string[] {
+		if (!tags) return [];
+		if (Array.isArray(tags)) return tags.map((t) => t.trim().toLowerCase()).filter(Boolean);
+		return [...new Set(tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean))];
 	}
 
-	function normalizeTags(tags: string) {
-		return [...new Set(tags.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean))];
+	function addTag(tag: string) {
+		const t = tag.trim().toLowerCase();
+		if (!t || selectedTags.includes(t)) return;
+		selectedTags = [...selectedTags, t];
 	}
 
-	function addSuggestedTag(tag: string) {
-		const normalizedTag = tag.trim().toLowerCase();
-		const existing = normalizeTags(tagsText);
-		if (normalizedTag.length === 0 || existing.includes(normalizedTag)) {
-			return;
-		}
+	function removeTag(tag: string) {
+		selectedTags = selectedTags.filter((t) => t !== tag);
+	}
 
-		tagsText = [...existing, normalizedTag].join(', ');
+	function handleCustomTagKeydown(event: KeyboardEvent) {
+		if (event.key === 'Enter' || event.key === ',') {
+			event.preventDefault();
+			addTag(customTagInput);
+			customTagInput = '';
+		}
+	}
+
+	function handleCustomTagBlur() {
+		if (customTagInput.trim()) {
+			addTag(customTagInput);
+			customTagInput = '';
+		}
 	}
 
 	function toLocalDatetimeInput(date: Date | string | null | undefined) {
-		if (!date) {
-			return '';
-		}
-
+		if (!date) return '';
 		const parsed = typeof date === 'string' ? new Date(date) : date;
-		if (Number.isNaN(parsed.getTime())) {
-			return '';
-		}
-
+		if (Number.isNaN(parsed.getTime())) return '';
 		const local = new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60_000);
 		return local.toISOString().slice(0, 16);
 	}
 
 	function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
-
 		dispatch('submit', {
 			title: title.trim(),
 			description: description.trim().length > 0 ? description.trim() : null,
@@ -130,12 +134,12 @@
 			duration_minutes: duration_minutes.trim().length > 0 ? Number(duration_minutes) : null,
 			photo_url: photo_url.trim().length > 0 ? photo_url.trim() : null,
 			scheduled_for: scheduled_for.trim().length > 0 ? scheduled_for : null,
-			tags: normalizeTags(tagsText)
+			tags: selectedTags
 		});
 	}
 </script>
 
-<form class="card space-y-4" on:submit={handleSubmit}>
+<form class="card space-y-5" on:submit={handleSubmit}>
 	<div class="space-y-1">
 		<label class="text-sm text-stone-300" for="activity-title">Title</label>
 		<input
@@ -159,67 +163,69 @@
 		></textarea>
 	</div>
 
-	<div class="grid gap-3 sm:grid-cols-2">
-		<div class="space-y-1">
-			<label class="text-sm text-stone-300" for="activity-effort">Effort</label>
-			<select
-				id="activity-effort"
-				class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 focus:border-warm-400 focus:outline-none"
-				bind:value={effort_level}
+	<!-- Location toggle -->
+	<div class="space-y-1">
+		<span class="text-sm text-stone-300">Location</span>
+		<div class="grid grid-cols-2 gap-2">
+			<button
+				type="button"
+				class="rounded-xl border px-3 py-2.5 text-sm font-medium transition"
+				class:border-warm-400={location_type === 'home'}
+				class:text-warm-300={location_type === 'home'}
+				class:bg-warm-500={location_type === 'home'}
+				class:bg-opacity-10={location_type === 'home'}
+				class:border-stone-700={location_type !== 'home'}
+				class:text-stone-400={location_type !== 'home'}
+				on:click={() => (location_type = 'home')}
 			>
-				{#each effortOptions as option}
-					<option value={option}>{option}</option>
-				{/each}
-			</select>
-		</div>
-
-		<div class="space-y-1">
-			<label class="text-sm text-stone-300" for="activity-location">Location</label>
-			<select
-				id="activity-location"
-				class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 focus:border-warm-400 focus:outline-none"
-				bind:value={location_type}
+				🏠 Home
+			</button>
+			<button
+				type="button"
+				class="rounded-xl border px-3 py-2.5 text-sm font-medium transition"
+				class:border-warm-400={location_type === 'out'}
+				class:text-warm-300={location_type === 'out'}
+				class:bg-warm-500={location_type === 'out'}
+				class:bg-opacity-10={location_type === 'out'}
+				class:border-stone-700={location_type !== 'out'}
+				class:text-stone-400={location_type !== 'out'}
+				on:click={() => (location_type = 'out')}
 			>
-				{#each locationOptions as option}
-					<option value={option}>{option}</option>
-				{/each}
-			</select>
+				📍 Out
+			</button>
 		</div>
 	</div>
 
-	<div class="grid gap-3 sm:grid-cols-2">
-		<div class="space-y-1">
-			<label class="text-sm text-stone-300" for="activity-status">Status</label>
-			<select
-				id="activity-status"
-				class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 focus:border-warm-400 focus:outline-none"
-				bind:value={status}
-			>
-				{#each statusOptions as option}
-					<option value={option}>{option}</option>
-				{/each}
-			</select>
-		</div>
-
-		<div class="space-y-1">
-			<label class="text-sm text-stone-300" for="activity-duration">Duration (minutes)</label>
-			<input
-				id="activity-duration"
-				class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 focus:border-warm-400 focus:outline-none"
-				type="number"
-				min={1}
-				bind:value={duration_minutes}
-			/>
+	<!-- Effort toggle -->
+	<div class="space-y-1">
+		<span class="text-sm text-stone-300">Effort</span>
+		<div class="grid grid-cols-3 gap-2">
+			{#each effortOptions as opt}
+				<button
+					type="button"
+					class="rounded-xl border px-3 py-2.5 text-sm font-medium transition"
+					class:border-warm-400={effort_level === opt.value}
+					class:text-warm-300={effort_level === opt.value}
+					class:bg-warm-500={effort_level === opt.value}
+					class:bg-opacity-10={effort_level === opt.value}
+					class:border-stone-700={effort_level !== opt.value}
+					class:text-stone-400={effort_level !== opt.value}
+					on:click={() => (effort_level = opt.value)}
+				>
+					{opt.label}
+				</button>
+			{/each}
 		</div>
 	</div>
 
 	<div class="space-y-1">
-		<label class="text-sm text-stone-300" for="activity-scheduled">Scheduled for</label>
+		<label class="text-sm text-stone-300" for="activity-duration">Duration (minutes)</label>
 		<input
-			id="activity-scheduled"
+			id="activity-duration"
 			class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 focus:border-warm-400 focus:outline-none"
-			type="datetime-local"
-			bind:value={scheduled_for}
+			type="number"
+			min={1}
+			bind:value={duration_minutes}
 		/>
 	</div>
 
@@ -234,32 +240,54 @@
 		/>
 	</div>
 
-	<div class="space-y-1">
-		<label class="text-sm text-stone-300" for="activity-tags">Tags (comma-separated)</label>
-		<input
-			id="activity-tags"
-			class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 focus:border-warm-400 focus:outline-none"
-			type="text"
-			bind:value={tagsText}
-			placeholder="focus, quick, outdoors"
-		/>
-		{#if availableTags.length > 0}
-			<div class="mt-2 flex flex-wrap gap-2">
-				{#each availableTags as tag}
+	<!-- Tags chip picker -->
+	<div class="space-y-2">
+		<span class="text-sm text-stone-300">Tags</span>
+
+		<!-- Selected tags as chips -->
+		{#if selectedTags.length > 0}
+			<div class="flex flex-wrap gap-1.5">
+				{#each selectedTags as tag}
+					<span class="flex items-center gap-1 rounded-full bg-warm-500/20 px-2.5 py-1 text-xs font-medium text-warm-300">
+						{tag}
+						<button
+							type="button"
+							class="ml-0.5 text-warm-400 hover:text-warm-200"
+							on:click={() => removeTag(tag)}
+							aria-label="Remove {tag}"
+						>×</button>
+					</span>
+				{/each}
+			</div>
+		{/if}
+
+		<!-- Available tag suggestions -->
+		{#if suggestedTags.length > 0}
+			<div class="flex flex-wrap gap-1.5">
+				{#each suggestedTags as tag}
 					<button
 						type="button"
-						class="rounded-full border border-stone-700 px-2.5 py-1 text-xs text-stone-200 transition hover:border-warm-400 hover:text-warm-200"
-						on:click={() => addSuggestedTag(tag)}
-						disabled={existingTags.includes(tag.trim().toLowerCase())}
+						class="rounded-full border border-stone-700 px-2.5 py-1 text-xs text-stone-400 transition hover:border-warm-400 hover:text-warm-300"
+						on:click={() => addTag(tag)}
 					>
 						+ {tag}
 					</button>
 				{/each}
 			</div>
 		{/if}
+
+		<!-- Custom tag input -->
+		<input
+			class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 placeholder-stone-600 focus:border-warm-400 focus:outline-none"
+			type="text"
+			bind:value={customTagInput}
+			placeholder="Type a new tag, press Enter"
+			on:keydown={handleCustomTagKeydown}
+			on:blur={handleCustomTagBlur}
+		/>
 	</div>
 
-	<div class="flex flex-wrap gap-2">
+	<div class="flex flex-wrap gap-2 pt-1">
 		<button class="btn-primary" type="submit" disabled={busy}>
 			{submitLabel}
 		</button>

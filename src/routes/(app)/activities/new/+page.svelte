@@ -64,7 +64,7 @@
 	<title>New Activity</title>
 </svelte:head>
 
-<section class="mx-auto max-w-3xl space-y-4 px-4 pb-24 pt-8">
+<section class="mx-auto max-w-lg space-y-4 px-4 pb-24 pt-8">
 	<div class="flex items-center gap-3">
 		<a class="text-sm text-stone-400 transition hover:text-stone-200" href="/activities">← Activities</a>
 		<h1 class="text-2xl font-semibold text-stone-100">New Activity</h1>

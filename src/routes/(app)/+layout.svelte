@@ -8,7 +8,7 @@
 	wireSocketLifecycle({ onMount, onDestroy, connectSocket, disconnectSocket });
 </script>
 
-<div class="pb-20">
+<div class="pb-[calc(5rem+env(safe-area-inset-bottom))]">
 	<slot />
 </div>
 
