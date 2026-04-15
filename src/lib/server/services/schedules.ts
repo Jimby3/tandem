@@ -277,6 +277,33 @@ export async function getOutgoingSchedules(byUserId: number): Promise<Schedule[]
 	return result.rows.map(mapScheduleRow);
 }
 
+export async function updateScheduleTime(
+	scheduleId: number,
+	proposedBy: number,
+	proposedTime: Date | string
+): Promise<Schedule | null> {
+	const result = await query<ScheduleRow>(
+		`UPDATE schedules
+		 SET proposed_time = $1
+		 WHERE id = $2
+			AND proposed_by = $3
+			AND status = 'pending'
+		 RETURNING
+			id,
+			activity_id,
+			proposed_by,
+			proposed_time,
+			status,
+			proposer_calendar_event_id,
+			partner_calendar_event_id,
+			created_at`,
+		[proposedTime, scheduleId, proposedBy]
+	);
+
+	const row = result.rows[0];
+	return row ? mapScheduleRow(row) : null;
+}
+
 export async function completeOverdueSchedules(): Promise<number> {
 	const result = await query<UpdatedCountRow>(
 		`WITH completed AS (

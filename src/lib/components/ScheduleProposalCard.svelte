@@ -60,7 +60,15 @@ function handleSave() {
 		activityId: schedule.activity_id,
 		proposedTime: new Date(editTime).toISOString()
 	});
-	editing = false;
+}
+
+let lastProposedTime = schedule.proposed_time.getTime();
+$: {
+	const t = schedule.proposed_time.getTime();
+	if (t !== lastProposedTime) {
+		lastProposedTime = t;
+		editing = false;
+	}
 }
 </script>
 

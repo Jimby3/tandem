@@ -36,7 +36,7 @@
 	$: totalOutgoing = data.outgoingSchedules.length + data.myDeletionRequests.length;
 	$: hasRequests = totalIncoming > 0 || totalOutgoing > 0;
 
-	async function runAction(url: string, method: 'POST' | 'PUT' | 'PATCH', body: Record<string, unknown>) {
+	async function runAction(url: string, method: 'PUT' | 'PATCH', body: Record<string, unknown>) {
 		if (actionInProgress) {
 			return;
 		}
@@ -91,8 +91,8 @@
 	}
 
 	function handleEdit(event: CustomEvent<{ scheduleId: number; activityId: number; proposedTime: string }>) {
-		void runAction('/api/schedules', 'POST', {
-			activity_id: event.detail.activityId,
+		void runAction(`/api/schedules/${event.detail.scheduleId}`, 'PUT', {
+			action: 'edit',
 			proposed_time: event.detail.proposedTime
 		});
 	}

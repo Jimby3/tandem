@@ -1,14 +1,15 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { acceptSchedule, cancelSchedule, declineSchedule } from '$lib/server/services/schedules.js';
+import { acceptSchedule, cancelSchedule, declineSchedule, updateScheduleTime } from '$lib/server/services/schedules.js';
 import { createCalendarEvent, deleteCalendarEvent } from '$lib/server/services/calendar.js';
 import { query } from '$lib/server/db/pool.js';
 import { emit } from '$lib/server/socket.js';
 import { sendToPartner } from '$lib/server/push/notifications.js';
 
-const updateScheduleSchema = z.object({
-action: z.enum(['accept', 'decline', 'cancel'])
-});
+const updateScheduleSchema = z.discriminatedUnion('action', [
+	z.object({ action: z.enum(['accept', 'decline', 'cancel']) }),
+	z.object({ action: z.literal('edit'), proposed_time: z.string().datetime() })
+]);
 
 function parsePositiveId(value: number | string | null | undefined) {
 	if (value === null || value === undefined) {
@@ -301,5 +302,29 @@ emit('scheduleCancelled', { id: scheduleId, reason: 'cancelled' });
 		}
 	}
 
-return json({ ok: true });
+	if (parsedBody.data.action === 'edit') {
+		const updated = await updateScheduleTime(
+			scheduleId,
+			locals.user.id,
+			parsedBody.data.proposed_time
+		);
+		if (!updated) {
+			return json({ error: 'Schedule not found or not editable' }, { status: 404 });
+		}
+		emit('scheduleProposed', updated);
+		try {
+			await sendToPartner({
+				actorUserId: locals.user.id,
+				type: 'schedule_proposed',
+				payload: {
+					title: 'Proposal time updated',
+					body: 'Your partner changed the proposed time.'
+				}
+			});
+		} catch (notificationError) {
+			console.error('Failed to send schedule updated notification:', notificationError);
+		}
+	}
+
+	return json({ ok: true });
 };
