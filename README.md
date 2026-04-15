@@ -48,7 +48,7 @@ Copy `.env.example` to `.env` and fill in:
 ### Working
 
 - **Activities** — create, edit, delete. Fields: title, description, effort, location (Home/Out), duration, tags, photo URL
-- **Scoring** — both partners score independently (1–10). Scores hidden until both submit. Activity moves to "ready" once scored
+- **Scoring** — both partners score independently (1–10). Scores hidden until both submit. Activity moves to "ready" once scored. Either partner can revise their score after both have submitted (slider on activity detail page)
 - **Requests** — scoring queue, incoming schedule proposals, deletion requests, outgoing sent requests
 - **Right Now — Activities mode** — real-time swipe session to pick an activity. Partners vote simultaneously, bracket-style winner selection
 - **Right Now — Watch Together** — browse Plex library, filter by type/genre/duration, swipe to pick something to watch
@@ -60,13 +60,7 @@ Copy `.env.example` to `.env` and fill in:
 
 ### Incomplete / Next Up
 
-- **Activity form — status field** — the status dropdown is shown on the create form but shouldn't be; new activities should always start as `scoring`
-- **Tag management** — tags can be created and used but there's no way to view, rename, or delete existing tags globally
-- **Activity archive view** — activities can be marked archived but there's no history/archive page to browse them
-- **Partner info in settings** — no visible UI showing who you're paired with
-- **Scheduling timezone** — the datetime picker saves in local time but doesn't surface the timezone, which can cause confusion
 - **FilterBar — multi-tag filter** — currently filters by one tag at a time; should support selecting multiple tags
-- **Score editing** — once both partners have scored, there's no way to revise a score
 - **Pending request editing** — can't edit or cancel a pending schedule proposal after sending
 - **Watch Together — thumbnail proxy** — poster images are served directly from `PLEX_URL` (localhost), so they won't load on other devices (e.g. phone via Tailscale). Needs a server-side proxy route
 
