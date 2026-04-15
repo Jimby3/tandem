@@ -16,12 +16,6 @@ beforeEach(() => {
 	mocks.env.PLEX_TOKEN = 'testtoken';
 });
 
-function makeRequest(path: string | null) {
-	const url = new URL('http://localhost/api/plex/thumb');
-	if (path !== null) url.searchParams.set('path', path);
-	return new Request(url.toString());
-}
-
 describe('GET /api/plex/thumb', () => {
 	it('returns 401 when user is not authenticated', async () => {
 		const res = await GET({
