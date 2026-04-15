@@ -4,7 +4,8 @@
 	import ActivityCard from '$lib/components/ActivityCard.svelte';
 	import ActivityForm from '$lib/components/ActivityForm.svelte';
 	import ScoreInput from '$lib/components/ScoreInput.svelte';
-	import type { Activity, ActivityStatus, EffortLevel, LocationType } from '$lib/types.js';
+	import { formatTimeZoneLabel } from '$lib/timezone.js';
+	import type { Activity, EffortLevel, LocationType } from '$lib/types.js';
 	import { buildScheduleProposalPayload } from './schedule-proposal.js';
 
 	type ActivityFormSubmitPayload = {
@@ -12,7 +13,6 @@
 		description: string | null;
 		effort_level: EffortLevel;
 		location_type: LocationType;
-		status: ActivityStatus;
 		duration_minutes: number | null;
 		photo_url: string | null;
 		scheduled_for: string | null;
@@ -35,6 +35,7 @@
 	let submittingProposal = false;
 	let errorMessage = '';
 	let proposedTime = '';
+	const scheduleTimezoneLabel = formatTimeZoneLabel(new Date());
 	let proposalPayload = buildScheduleProposalPayload(activity.id, proposedTime);
 
 	$: bothSubmitted = activity.my_score !== null && activity.partner_score !== null;
@@ -239,6 +240,7 @@
 						bind:value={proposedTime}
 						disabled={submittingProposal}
 					/>
+					<p class="text-xs text-stone-500">Times are shown in your local timezone: {scheduleTimezoneLabel}</p>
 				</div>
 				<button
 					class="btn-primary"
@@ -251,7 +253,7 @@
 			</section>
 		{/if}
 
-		{#if activity.status === 'scoring'}
+		{#if activity.status === 'scoring' || activity.status === 'ready'}
 			<ScoreInput
 				value={selectedScore}
 				myScore={activity.my_score}
