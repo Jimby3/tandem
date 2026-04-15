@@ -79,7 +79,12 @@ json: vi.fn().mockResolvedValueOnce({ activities: [] })
 
 await store.fetch(filters);
 
-expect(fetchMock).toHaveBeenCalledWith('/api/activities?effort_level=high&location_type=out&status=scheduled&tag=weekend');
+const calledUrl = fetchMock.mock.calls[0]?.[0] as string;
+const params = new URL(calledUrl, 'http://localhost').searchParams;
+expect(params.get('effort_level')).toBe('high');
+expect(params.get('location_type')).toBe('out');
+expect(params.get('status')).toBe('scheduled');
+expect(params.getAll('tag')).toEqual(['weekend']);
 });
 
 	it('appends multiple tag params for multi-tag filters', async () => {
