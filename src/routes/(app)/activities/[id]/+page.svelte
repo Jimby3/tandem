@@ -235,7 +235,7 @@
 					<label class="text-sm text-stone-300" for="activity-proposed-time">When should this happen?</label>
 					<input
 						id="activity-proposed-time"
-						class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 focus:border-warm-400 focus:outline-none"
+						class="w-full max-w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 focus:border-warm-400 focus:outline-none"
 						type="datetime-local"
 						bind:value={proposedTime}
 						disabled={submittingProposal}
