@@ -68,7 +68,7 @@ export interface ActivityFilters {
 	effort_level?: EffortLevel;
 	location_type?: LocationType;
 	status?: ActivityStatus;
-	tag?: string;
+	tags?: string[];
 }
 
 export type ScheduleStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed';
