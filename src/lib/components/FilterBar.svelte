@@ -5,7 +5,6 @@
 	type LegacyFilters = {
 		effort?: EffortLevel;
 		location?: LocationType;
-		tags?: string[];
 	};
 
 	type FilterValue = Partial<ActivityFilters> & LegacyFilters;
@@ -29,38 +28,33 @@
 	];
 
 	let normalizedFilters: ActivityFilters = {};
-	let tagValue = '';
 
 	$: normalizedFilters = normalizeFilters(filters);
-	$: tagValue = normalizedFilters.tag ?? '';
 
 	function normalizeFilters(value: FilterValue): ActivityFilters {
-		// Backward compatibility: accept legacy multi-tag filters but map to canonical single tag.
 		return {
 			effort_level: value.effort_level ?? value.effort,
 			location_type: value.location_type ?? value.location,
 			status: value.status,
-			tag: value.tag ?? value.tags?.[0]
+			tags: value.tags ?? []
 		};
 	}
 
 	function emitFilter(next: Partial<ActivityFilters>) {
 		dispatch('change', {
 			...normalizedFilters,
-			...next,
-			tag: next.tag !== undefined ? next.tag : normalizedFilters.tag
+			...next
 		});
 	}
 
 	function clearFilters() {
-		tagValue = '';
 		dispatch('change', {});
 	}
 
 	function toggleTag(tag: string) {
-		const nextTag = normalizedFilters.tag === tag ? undefined : tag;
-		tagValue = nextTag ?? '';
-		emitFilter({ tag: nextTag });
+		const current = normalizedFilters.tags ?? [];
+		const next = current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag];
+		emitFilter({ tags: next });
 	}
 
 	function chipClass(active: boolean) {
@@ -116,26 +110,14 @@
 		</div>
 	</div>
 
-	<div class="space-y-2">
-		<label class="text-xs uppercase tracking-[0.2em] text-stone-400" for="filter-tag">Tag</label>
-		<input
-			id="filter-tag"
-			class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 focus:border-warm-400 focus:outline-none"
-			type="text"
-			bind:value={tagValue}
-			placeholder="Filter by tag"
-			on:input={() => emitFilter({ tag: tagValue.trim() || undefined })}
-		/>
-	</div>
-
 	{#if availableTags.length > 0}
 		<div class="space-y-2">
-			<p class="text-xs uppercase tracking-[0.2em] text-stone-400">Popular tags</p>
+			<p class="text-xs uppercase tracking-[0.2em] text-stone-400">Tags</p>
 			<div class="flex flex-wrap gap-2">
 				{#each availableTags as tag}
 					<button
 						type="button"
-						class={`rounded-full border px-3 py-1 text-sm transition ${chipClass(normalizedFilters.tag === tag)}`}
+						class={`rounded-full border px-3 py-1 text-sm transition ${chipClass((normalizedFilters.tags ?? []).includes(tag))}`}
 						on:click={() => toggleTag(tag)}
 					>
 						{tag}
