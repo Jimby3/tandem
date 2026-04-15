@@ -230,17 +230,22 @@ export async function getActivities(filters: ActivityFilters = {}): Promise<Acti
 		conditions.push(`a.status = $${values.length}`);
 	}
 
-	if (filters.tag) {
-		values.push(normalizeTagName(filters.tag));
-		conditions.push(
-			`EXISTS (
-				SELECT 1
-				FROM activity_tags fat
-				JOIN tags ft ON ft.id = fat.tag_id
-				WHERE fat.activity_id = a.id
-					AND ft.name = $${values.length}
-			)`
-		);
+	if (filters.tags && filters.tags.length > 0) {
+		const normalizedTags = filters.tags.map(normalizeTagName).filter((t) => t.length > 0);
+		if (normalizedTags.length > 0) {
+			values.push(normalizedTags);
+			const arrayIdx = values.length;
+			values.push(normalizedTags.length);
+			const countIdx = values.length;
+			conditions.push(
+				`(SELECT COUNT(DISTINCT ft.name)
+					FROM activity_tags fat
+					JOIN tags ft ON ft.id = fat.tag_id
+					WHERE fat.activity_id = a.id
+						AND ft.name = ANY($${arrayIdx}::text[])
+				) = $${countIdx}`
+			);
+		}
 	}
 
 	const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -375,6 +380,24 @@ export async function advanceStatus(id: number): Promise<Activity | null> {
 			RETURNING id
 		)
 		SELECT id FROM progressed`,
+		[id]
+	);
+
+	if (!updateResult.rows[0]) {
+		return null;
+	}
+
+	return getActivity(id);
+}
+
+export async function unarchiveActivity(id: number): Promise<Activity | null> {
+	const updateResult = await query<{ id: number | string }>(
+		`UPDATE activities
+		 SET status = 'done'::activity_status,
+		     archived_at = NULL
+		 WHERE id = $1
+		   AND status = 'archived'::activity_status
+		 RETURNING id`,
 		[id]
 	);
 

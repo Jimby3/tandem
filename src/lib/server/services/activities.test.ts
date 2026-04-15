@@ -169,9 +169,41 @@ const statusFiltered = await getActivities({ status: 'done' });
 expect(statusFiltered).toHaveLength(1);
 expect(statusFiltered[0]?.title).toBe(`${TEST_PREFIX}-one`);
 
-const tagFiltered = await getActivities({ tag: outdoorsTag });
+const tagFiltered = await getActivities({ tags: [outdoorsTag] });
 expect(tagFiltered).toHaveLength(1);
 expect(tagFiltered[0]?.title).toBe(`${TEST_PREFIX}-one`);
+});
+
+it('getActivities filters by multiple tags with AND semantics', async () => {
+  const userId = await createUser(`${TEST_PREFIX}-multitag`);
+  const tagA = `${TEST_PREFIX}-alpha`;
+  const tagB = `${TEST_PREFIX}-beta`;
+
+  await createActivity({
+    title: `${TEST_PREFIX}-both`,
+    effort_level: 'low',
+    location_type: 'home',
+    created_by: userId,
+    tags: [tagA, tagB]
+  });
+  await createActivity({
+    title: `${TEST_PREFIX}-only-a`,
+    effort_level: 'low',
+    location_type: 'home',
+    created_by: userId,
+    tags: [tagA]
+  });
+  await createActivity({
+    title: `${TEST_PREFIX}-neither`,
+    effort_level: 'low',
+    location_type: 'home',
+    created_by: userId,
+    tags: []
+  });
+
+  const result = await getActivities({ tags: [tagA, tagB] });
+  expect(result).toHaveLength(1);
+  expect(result[0]?.title).toBe(`${TEST_PREFIX}-both`);
 });
 
 it('getActivity reports score_count correctly with multiple tags and multiple scores', async () => {
@@ -225,7 +257,7 @@ location_type: 'home',
 tags: [`${TEST_PREFIX}-new`]
 });
 
-const oldTags = await getActivities({ tag: `${TEST_PREFIX}-old-a` });
+const oldTags = await getActivities({ tags: [`${TEST_PREFIX}-old-a`] });
 expect(oldTags).toHaveLength(0);
 });
 
