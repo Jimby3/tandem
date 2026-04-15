@@ -57,10 +57,8 @@ async function plexFetch(path: string) {
 
 function buildThumbUrl(thumbPath: string | undefined) {
 	if (!thumbPath) return '';
-	const { url, token } = plexCredentials();
-	const base = url.replace(/\/+$/, '');
 	const path = thumbPath.startsWith('/') ? thumbPath : `/${thumbPath}`;
-	return `${base}${path}?X-Plex-Token=${encodeURIComponent(token)}`;
+	return `/api/plex/thumb?path=${encodeURIComponent(path)}`;
 }
 
 function toDecisionItem(item: PlexMetadata): DecisionModeItem {
