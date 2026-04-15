@@ -18,10 +18,17 @@ return '/api/activities';
 }
 
 const query = new URLSearchParams();
+const { tags, ...rest } = filters;
 
-for (const [key, value] of Object.entries(filters)) {
+for (const [key, value] of Object.entries(rest)) {
 if (value !== undefined) {
-query.set(key, value);
+query.set(key, value as string);
+}
+}
+
+if (tags && tags.length > 0) {
+for (const tag of tags) {
+query.append('tag', tag);
 }
 }
 

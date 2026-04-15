@@ -70,7 +70,7 @@ const filters: ActivityFilters = {
 effort_level: 'high',
 location_type: 'out',
 status: 'scheduled',
-tag: 'weekend'
+tags: ['weekend']
 };
 fetchMock.mockResolvedValueOnce({
 ok: true,
@@ -81,6 +81,20 @@ await store.fetch(filters);
 
 expect(fetchMock).toHaveBeenCalledWith('/api/activities?effort_level=high&location_type=out&status=scheduled&tag=weekend');
 });
+
+	it('appends multiple tag params for multi-tag filters', async () => {
+		const store = createActivitiesStore(fetchMock as unknown as typeof fetch, true);
+	fetchMock.mockResolvedValueOnce({
+	ok: true,
+	json: vi.fn().mockResolvedValueOnce({ activities: [] })
+	});
+
+	await store.fetch({ tags: ['food', 'outdoor'] });
+
+	const calledUrl = fetchMock.mock.calls[0]?.[0] as string;
+	const params = new URL(calledUrl, 'http://localhost').searchParams;
+	expect(params.getAll('tag')).toEqual(['food', 'outdoor']);
+	});
 
 	it('keeps existing state when fetch fails', async () => {
 	const store = createActivitiesStore(fetchMock as unknown as typeof fetch, true);
