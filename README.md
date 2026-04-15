@@ -60,7 +60,6 @@ Copy `.env.example` to `.env` and fill in:
 
 ### Incomplete / Next Up
 
-- **FilterBar — multi-tag filter** — currently filters by one tag at a time; should support selecting multiple tags
 - **Pending request editing** — can't edit or cancel a pending schedule proposal after sending
 - **Watch Together — thumbnail proxy** — poster images are served directly from `PLEX_URL` (localhost), so they won't load on other devices (e.g. phone via Tailscale). Needs a server-side proxy route
 
