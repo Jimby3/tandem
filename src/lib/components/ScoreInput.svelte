@@ -22,6 +22,8 @@
 		editValue = myScore;
 	}
 
+	$: if (!bothSubmitted) editing = false;
+
 	function buttonClass(score: number) {
 		if (disabled) {
 			return 'cursor-not-allowed border-stone-800 bg-stone-950 text-stone-500';
@@ -98,6 +100,7 @@
 		<div class="space-y-3">
 			<div class="flex items-center gap-4">
 				<input
+					aria-label="Score"
 					class="w-full accent-warm-400"
 					type="range"
 					min="1"
