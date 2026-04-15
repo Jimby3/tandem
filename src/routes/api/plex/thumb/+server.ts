@@ -7,7 +7,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 	}
 
 	const path = url.searchParams.get('path');
-	if (!path || !path.startsWith('/')) {
+	if (!path || !path.startsWith('/') || path.includes('..') || path.includes('?')) {
 		return json({ error: 'Missing or invalid path' }, { status: 400 });
 	}
 

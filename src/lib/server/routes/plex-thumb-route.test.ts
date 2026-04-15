@@ -44,6 +44,15 @@ describe('GET /api/plex/thumb', () => {
 		await expect(res.json()).resolves.toEqual({ error: 'Missing or invalid path' });
 	});
 
+	it('returns 400 when path contains traversal sequences', async () => {
+		const res = await GET({
+			locals: { user: { id: 1, username: 'jimmy' } },
+			url: new URL('http://localhost/api/plex/thumb?path=/library/../../etc/passwd')
+		} as never);
+		expect(res.status).toBe(400);
+		await expect(res.json()).resolves.toEqual({ error: 'Missing or invalid path' });
+	});
+
 	it('fetches from Plex and streams the response', async () => {
 		const imageBody = new Uint8Array([1, 2, 3]);
 		mocks.fetch.mockResolvedValueOnce(
