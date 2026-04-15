@@ -12,7 +12,6 @@ title: z.string().min(1),
 description: z.string().nullable().optional(),
 effort_level: effortLevelSchema,
 location_type: locationTypeSchema,
-status: activityStatusSchema.optional(),
 duration_minutes: z.number().int().positive().nullable().optional(),
 photo_url: z.string().url().nullable().optional(),
 scheduled_for: z.string().datetime().nullable().optional(),
@@ -23,7 +22,7 @@ const activityFiltersSchema = z.object({
 effort_level: effortLevelSchema.optional(),
 location_type: locationTypeSchema.optional(),
 status: activityStatusSchema.optional(),
-tag: z.string().min(1).optional()
+tags: z.array(z.string().min(1)).optional()
 });
 
 function getFirstDefined(values: Array<string | null>) {
@@ -47,7 +46,7 @@ url.searchParams.get('locationType'),
 url.searchParams.get('location')
 ]),
 status: getFirstDefined([url.searchParams.get('status'), url.searchParams.get('activity_status')]),
-tag: getFirstDefined([url.searchParams.get('tag'), url.searchParams.get('tags')])
+tags: url.searchParams.getAll('tag').filter((t) => t.length > 0)
 });
 
 if (!parsedFilters.success) {

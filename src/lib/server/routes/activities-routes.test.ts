@@ -4,22 +4,24 @@ const mocks = vi.hoisted(() => ({
 getActivities: vi.fn(),
 createActivity: vi.fn(),
 getActivity: vi.fn(),
-updateActivity: vi.fn(),
-deleteActivity: vi.fn(),
-advanceStatus: vi.fn(),
-submitScore: vi.fn(),
-getScoresForActivity: vi.fn(),
-getActivitiesAwaitingMyScore: vi.fn(),
+	updateActivity: vi.fn(),
+	deleteActivity: vi.fn(),
+	advanceStatus: vi.fn(),
+	unarchiveActivity: vi.fn(),
+	submitScore: vi.fn(),
+	getScoresForActivity: vi.fn(),
+	getActivitiesAwaitingMyScore: vi.fn(),
 emit: vi.fn()
 }));
 
 vi.mock('$lib/server/services/activities.js', () => ({
 getActivities: mocks.getActivities,
 createActivity: mocks.createActivity,
-getActivity: mocks.getActivity,
-updateActivity: mocks.updateActivity,
-deleteActivity: mocks.deleteActivity,
-advanceStatus: mocks.advanceStatus
+	getActivity: mocks.getActivity,
+	updateActivity: mocks.updateActivity,
+	deleteActivity: mocks.deleteActivity,
+	advanceStatus: mocks.advanceStatus,
+	unarchiveActivity: mocks.unarchiveActivity
 }));
 
 vi.mock('$lib/server/services/scores.js', () => ({
@@ -37,6 +39,9 @@ const { GET: getActivitiesRoute, POST: postActivitiesRoute } = await import(
 );
 const { GET: getActivityRoute, PATCH: patchActivityRoute, DELETE: deleteActivityRoute, POST: postActivityRoute } =
 await import('../../../routes/api/activities/[id]/+server.js');
+const { DELETE: unarchiveActivityRoute } = await import(
+	'../../../routes/api/activities/[id]/archive/+server.js'
+);
 const { GET: getScoreRoute, POST: postScoreRoute } = await import(
 '../../../routes/api/activities/[id]/score/+server.js'
 );
@@ -70,9 +75,23 @@ expect(mocks.getActivities).toHaveBeenCalledWith({
 effort_level: 'high',
 location_type: 'home',
 status: 'ready',
-tag: 'fun'
+tags: ['fun']
 });
 await expect(response.json()).resolves.toEqual({ activities: [{ id: 1, title: 'Hike' }] });
+});
+
+it('GET /api/activities passes multiple tag params as tags array', async () => {
+mocks.getActivities.mockResolvedValue([]);
+
+const response = await getActivitiesRoute({
+locals: { user: { id: 7, username: 'alice' } },
+url: new URL('http://localhost/api/activities?tag=food&tag=outdoor')
+} as never);
+
+expect(response.status).toBe(200);
+expect(mocks.getActivities).toHaveBeenCalledWith(
+expect.objectContaining({ tags: ['food', 'outdoor'] })
+);
 });
 
 it('GET /api/activities returns 400 for invalid query filters', async () => {
@@ -95,7 +114,8 @@ method: 'POST',
 body: JSON.stringify({
 title: 'Cook',
 effort_level: 'medium',
-location_type: 'home'
+location_type: 'home',
+status: 'ready'
 })
 })
 } as never);
@@ -104,6 +124,8 @@ expect(response.status).toBe(201);
 expect(mocks.createActivity).toHaveBeenCalledWith(
 expect.objectContaining({ title: 'Cook', created_by: 11 })
 );
+const [[createPayload]] = mocks.createActivity.mock.calls as [[Record<string, unknown>]];
+expect(createPayload).not.toHaveProperty('status');
 expect(mocks.emit).toHaveBeenCalledWith('activityCreated', { activity: { id: 9, title: 'Cook' } });
 await expect(response.json()).resolves.toEqual({ activity: { id: 9, title: 'Cook' } });
 });
@@ -126,7 +148,7 @@ locals: { user: { id: 7, username: 'alice' } },
 params: { id: '2' },
 request: new Request('http://localhost/api/activities/2', {
 method: 'PATCH',
-body: JSON.stringify({ title: 'Updated' })
+body: JSON.stringify({ title: 'Updated', status: 'archived' })
 })
 } as never);
 
@@ -156,6 +178,36 @@ mocks.deleteActivity.mockResolvedValue(false);
 const response = await deleteActivityRoute({
 locals: { user: { id: 7, username: 'alice' } },
 params: { id: '8' }
+} as never);
+
+expect(response.status).toBe(404);
+await expect(response.json()).resolves.toEqual({ error: 'Activity not found' });
+});
+
+it('DELETE /api/activities/[id]/archive unarchives and emits activityUpdated', async () => {
+mocks.unarchiveActivity.mockResolvedValue({ id: 3, status: 'done', archived_at: null });
+
+const response = await unarchiveActivityRoute({
+locals: { user: { id: 7, username: 'alice' } },
+params: { id: '3' }
+} as never);
+
+expect(response.status).toBe(200);
+expect(mocks.unarchiveActivity).toHaveBeenCalledWith(3);
+expect(mocks.emit).toHaveBeenCalledWith('activityUpdated', {
+activity: { id: 3, status: 'done', archived_at: null }
+});
+await expect(response.json()).resolves.toEqual({
+activity: { id: 3, status: 'done', archived_at: null }
+});
+});
+
+it('DELETE /api/activities/[id]/archive returns 404 when activity is missing', async () => {
+mocks.unarchiveActivity.mockResolvedValue(null);
+
+const response = await unarchiveActivityRoute({
+locals: { user: { id: 7, username: 'alice' } },
+params: { id: '999' }
 } as never);
 
 expect(response.status).toBe(404);
