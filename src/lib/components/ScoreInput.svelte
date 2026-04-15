@@ -15,6 +15,13 @@
 
 	const scores = Array.from({ length: 10 }, (_, index) => index + 1);
 
+	let editing = false;
+	let editValue: number = myScore ?? 5;
+
+	$: if (myScore !== null && !editing) {
+		editValue = myScore;
+	}
+
 	function buttonClass(score: number) {
 		if (disabled) {
 			return 'cursor-not-allowed border-stone-800 bg-stone-950 text-stone-500';
@@ -41,15 +48,43 @@
 
 		dispatch('submit', { score: value });
 	}
+
+	function startEditing() {
+		editValue = myScore ?? 5;
+		editing = true;
+	}
+
+	function cancelEditing() {
+		editValue = myScore ?? 5;
+		editing = false;
+	}
+
+	function saveEdit() {
+		if (disabled) return;
+		dispatch('submit', { score: editValue });
+		editing = false;
+	}
 </script>
 
 <section class="card space-y-4">
 	<div class="space-y-1">
 		<h3 class="text-lg font-semibold">Score (1-10)</h3>
 		{#if bothSubmitted}
-			<p class="text-sm text-stone-400">
-				You: {myScore ?? '—'} · Partner: {partnerScore ?? '—'}
-			</p>
+			<div class="flex items-center gap-3">
+				<p class="text-sm text-stone-400">
+					You: {myScore ?? '—'} · Partner: {partnerScore ?? '—'}
+				</p>
+				{#if !editing}
+					<button
+						class="text-xs text-stone-500 transition hover:text-stone-300"
+						type="button"
+						on:click={startEditing}
+						{disabled}
+					>
+						Edit
+					</button>
+				{/if}
+			</div>
 		{:else if myScore !== null}
 			<p class="text-sm text-stone-400">
 				You scored {myScore}. Waiting for partner score.
@@ -58,6 +93,41 @@
 			<p class="text-sm text-stone-400">Scores stay hidden until both people vote.</p>
 		{/if}
 	</div>
+
+	{#if bothSubmitted && editing}
+		<div class="space-y-3">
+			<div class="flex items-center gap-4">
+				<input
+					class="w-full accent-warm-400"
+					type="range"
+					min="1"
+					max="10"
+					step="1"
+					bind:value={editValue}
+					{disabled}
+				/>
+				<span class="w-6 text-center text-sm font-semibold text-stone-100">{editValue}</span>
+			</div>
+			<div class="flex items-center gap-3">
+				<button
+					class="btn-primary"
+					type="button"
+					on:click={saveEdit}
+					{disabled}
+				>
+					{disabled ? 'Saving…' : 'Save'}
+				</button>
+				<button
+					class="text-sm text-stone-400 transition hover:text-stone-200"
+					type="button"
+					on:click={cancelEditing}
+					{disabled}
+				>
+					Cancel
+				</button>
+			</div>
+		</div>
+	{/if}
 
 	{#if !bothSubmitted && myScore === null}
 		<div class="grid grid-cols-5 gap-2 sm:grid-cols-10">
