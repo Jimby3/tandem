@@ -4,8 +4,8 @@ import { LOCAL_SEED_USERS, getSeedSafetyError, seedLocalUsers } from '../../../.
 describe('seedLocalUsers', () => {
 	it('defines the expected local users', () => {
 		expect(LOCAL_SEED_USERS).toEqual([
-			{ username: 'alice', pin: '1234' },
-			{ username: 'bob', pin: '5678' }
+			{ username: 'jimmy', pin: '4233' },
+			{ username: 'jenna', pin: '6464' }
 		]);
 	});
 
@@ -49,8 +49,8 @@ describe('seedLocalUsers', () => {
 		await seedLocalUsers(query, hashPin);
 
 		expect(usersByName.size).toBe(2);
-		expect(usersByName.get('alice')).toMatchObject({ username: 'alice', pin_hash: 'hash:1234' });
-		expect(usersByName.get('bob')).toMatchObject({ username: 'bob', pin_hash: 'hash:5678' });
+		expect(usersByName.get('jimmy')).toMatchObject({ username: 'jimmy', pin_hash: 'hash:4233' });
+		expect(usersByName.get('jenna')).toMatchObject({ username: 'jenna', pin_hash: 'hash:6464' });
 		expect(query).toHaveBeenCalledTimes(4);
 		expect(hashPin).toHaveBeenCalledTimes(2);
 	});
@@ -66,7 +66,7 @@ describe('seedLocalUsers', () => {
 				'INSERT INTO users (username, pin_hash) VALUES ($1, $2) ON CONFLICT (username) DO NOTHING RETURNING id, username'
 			) {
 				const username = String(values?.[0]);
-				if (username === 'alice') {
+				if (username === 'jimmy') {
 					return { rows: [] };
 				}
 				return { rows: [{ id: 2, username }] };
@@ -83,10 +83,10 @@ describe('seedLocalUsers', () => {
 		const users = await seedLocalUsers(query, hashPin);
 
 		expect(users).toEqual([
-			{ id: 1, username: 'alice' },
-			{ id: 2, username: 'bob' }
+			{ id: 1, username: 'jimmy' },
+			{ id: 2, username: 'jenna' }
 		]);
-		expect(query).toHaveBeenCalledWith('SELECT id, username FROM users WHERE username = $1', ['alice']);
+		expect(query).toHaveBeenCalledWith('SELECT id, username FROM users WHERE username = $1', ['jimmy']);
 	});
 
 	it('blocks unsafe targets for seeding', () => {

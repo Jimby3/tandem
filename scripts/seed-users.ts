@@ -4,8 +4,8 @@ import { pool } from '../src/lib/server/db/pool.js';
 import { hashPin } from '../src/lib/server/services/auth.js';
 
 export const LOCAL_SEED_USERS = [
-	{ username: 'alice', pin: '1234' },
-	{ username: 'bob', pin: '5678' }
+	{ username: 'jimmy', pin: '4233' },
+	{ username: 'jenna', pin: '6464' }
 ] as const;
 
 const SELECT_EXISTING_USERS_SQL = 'SELECT id, username FROM users WHERE username = ANY($1::text[])';
