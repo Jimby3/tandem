@@ -36,7 +36,7 @@
 	$: totalOutgoing = data.outgoingSchedules.length + data.myDeletionRequests.length;
 	$: hasRequests = totalIncoming > 0 || totalOutgoing > 0;
 
-	async function runAction(url: string, method: 'PUT' | 'PATCH', body: Record<string, unknown>) {
+	async function runAction(url: string, method: 'POST' | 'PUT' | 'PATCH', body: Record<string, unknown>) {
 		if (actionInProgress) {
 			return;
 		}
@@ -88,6 +88,13 @@
 
 	function handleCancel(event: CustomEvent<number>) {
 		void updateSchedule(event.detail, 'cancel');
+	}
+
+	function handleEdit(event: CustomEvent<{ scheduleId: number; activityId: number; proposedTime: string }>) {
+		void runAction('/api/schedules', 'POST', {
+			activity_id: event.detail.activityId,
+			proposed_time: event.detail.proposedTime
+		});
 	}
 
 	function handleDeletionApprove(event: CustomEvent<number>) {
@@ -174,6 +181,7 @@
 						isIncoming={false}
 						disabled={actionInProgress}
 						on:cancel={handleCancel}
+						on:edit={handleEdit}
 					/>
 				{/each}
 
