@@ -10,7 +10,7 @@
 This starts the DB container (if not running) and launches the SvelteKit app under PM2.
 
 **Access the app:**
-- App: http://localhost:3000
+- App: http://localhost:3002
 
 ## What's Running
 

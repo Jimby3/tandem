@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { getSocketServer } from './src/lib/server/socketServer.js';
 import { defineConfig } from 'vitest/config';
@@ -24,7 +25,7 @@ export function socketIoDevPlugin(
 export default defineConfig({
 	plugins: [sveltekit(), socketIoDevPlugin()],
 	server: {
-		port: 3000,
+		port: 3002,
 		host: true,
 		allowedHosts: ['home-server.tail7ea870.ts.net']
 	},

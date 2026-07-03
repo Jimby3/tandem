@@ -4,14 +4,14 @@
 
 The app runs as a single SvelteKit process with a Dockerized database:
 
-- **Port 3000 (App):** SvelteKit dev server (Vite HMR)
+- **Port 3002 (App):** SvelteKit dev server (Vite HMR) — 3000/3001 are taken by the discord-transcriber stack, do not reuse them
 - **Port 5432 (Database):** PostgreSQL in Docker (`tandem_db`)
 
 ## Workflow
 
 1. Start with `./tandem.sh start`
 2. Make code changes in the repo
-3. Frontend updates via Vite HMR on localhost:3000
+3. Frontend updates via Vite HMR on localhost:3002
 4. Backend (SvelteKit server routes) updates automatically
 5. Git push when satisfied
 
@@ -28,7 +28,7 @@ The app runs as a single SvelteKit process with a Dockerized database:
 docker restart tandem_db
 ```
 
-App: localhost:3000
+App: localhost:3002
 
 ## Migrations
 

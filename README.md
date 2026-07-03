@@ -20,7 +20,7 @@ A couples activity-planning app. Quickly agree on what to do together without th
 ./tandem.sh migrate   # run pending DB migrations
 ```
 
-App runs at **http://localhost:3000**. Accessible via Tailscale at your node's hostname.
+App runs at **http://localhost:3002**. Accessible via Tailscale at your node's hostname.
 
 ## Dev
 

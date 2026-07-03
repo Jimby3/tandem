@@ -37,7 +37,7 @@ case "$1" in
     # Start DB container if not already running
     docker start tandem_db 2>/dev/null || docker-compose up -d
 
-    free_port 3000
+    free_port 3002
 
     pm2 delete tandem >/dev/null 2>&1 || true
     pm2 start ecosystem.config.cjs --only tandem
@@ -52,7 +52,7 @@ case "$1" in
   restart)
     echo "Restarting Tandem..."
     cd "$PROJECT_ROOT"
-    free_port 3000
+    free_port 3002
     pm2 restart tandem
     ;;
   logs)
