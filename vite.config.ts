@@ -33,7 +33,7 @@ export default defineConfig({
 	server: {
 		port: 3002,
 		host: true,
-		allowedHosts: ['home-server.tail7ea870.ts.net']
+		allowedHosts: ['home-server.tail7ea870.ts.net', 'home-server']
 	},
 	test: {
 		include: ['src/**/*.{test,spec}.{js,ts}'],
