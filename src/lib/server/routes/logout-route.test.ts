@@ -13,6 +13,11 @@ describe('logout route', () => {
 
 		expect(response.status).toBe(200);
 		await expect(response.json()).resolves.toEqual({ ok: true });
-		expect(deleteMock).toHaveBeenCalledWith('tandem_token', { path: '/' });
+		expect(deleteMock).toHaveBeenCalledWith('tandem_token', {
+			path: '/',
+			httpOnly: true,
+			sameSite: 'lax',
+			secure: false
+		});
 	});
 });

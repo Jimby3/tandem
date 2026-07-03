@@ -27,7 +27,8 @@ function createAuthStore() {
 		async logout() {
 			if (browser) {
 				const response = await fetch('/api/auth/logout', {
-					method: 'POST'
+					method: 'POST',
+					credentials: 'same-origin'
 				});
 
 				if (!response.ok) {

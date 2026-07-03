@@ -72,7 +72,10 @@ describe('auth store', () => {
 
 		await authStore.logout();
 
-		expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' });
+		expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', {
+			method: 'POST',
+			credentials: 'same-origin'
+		});
 		expect(current).toBe(false);
 		unsubscribe();
 	});
@@ -89,7 +92,10 @@ describe('auth store', () => {
 
 		await expect(authStore.logout()).rejects.toThrow('network down');
 
-		expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' });
+		expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', {
+			method: 'POST',
+			credentials: 'same-origin'
+		});
 		expect(current).toBe(true);
 		unsubscribe();
 	});
