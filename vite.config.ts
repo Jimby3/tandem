@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import { config as loadDotenv } from 'dotenv';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { getSocketServer } from './src/lib/server/socketServer.js';
 import { defineConfig } from 'vitest/config';
@@ -20,6 +20,12 @@ export function socketIoDevPlugin(
 			});
 		}
 	};
+}
+
+// Load .env into process.env for the dev server (PM2 doesn't). Skip under vitest:
+// DB integration tests must opt into a database explicitly, never inherit the dev one.
+if (!process.env.VITEST) {
+	loadDotenv();
 }
 
 export default defineConfig({

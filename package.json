@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:db": "DATABASE_URL=postgresql://tandem:tandem_dev@localhost:5432/tandem_test vitest run --no-file-parallelism",
     "test:watch": "vitest",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:seed": "tsx scripts/seed-users.ts",

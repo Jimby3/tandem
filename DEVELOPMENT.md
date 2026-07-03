@@ -12,6 +12,11 @@ This starts the DB container (if not running) and launches the SvelteKit app und
 **Access the app:**
 - App: http://localhost:3002
 
+## Tests
+
+- `npm test` — unit tests; DB integration suites skip unless `DATABASE_URL` is set
+- `npm run test:db` — full suite including DB integration tests, run serially against the dedicated `tandem_test` database (create once with `docker exec tandem_db psql -U tandem -d postgres -c "CREATE DATABASE tandem_test;"`)
+
 ## What's Running
 
 - **Database**: PostgreSQL in Docker (`tandem_db`, port 5432)

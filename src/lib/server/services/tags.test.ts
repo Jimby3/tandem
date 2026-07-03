@@ -4,6 +4,7 @@ const databaseUrl = process.env.DATABASE_URL;
 
 const TEST_TAG_PREFIX = 'test-tags-service-';
 const TEST_ACTIVITY_PREFIX = 'test-tags-activity-';
+const TEST_USERNAME = 'test-tags-service-user';
 if (!databaseUrl) {
 	describe.skip('tags service', () => {
 		it('skips cleanly when DATABASE_URL is missing', () => {});
@@ -27,13 +28,20 @@ if (!databaseUrl) {
 			[`${TEST_TAG_PREFIX}%`]
 		);
 		await query('DELETE FROM tags WHERE name LIKE $1', [`${TEST_TAG_PREFIX}%`]);
+		await query('DELETE FROM users WHERE username = $1', [TEST_USERNAME]);
 	}
 
 	async function createTestActivity(suffix: string) {
-		const userResult = await query<{ id: number | string }>('SELECT id FROM users ORDER BY id LIMIT 1');
+		const userResult = await query<{ id: number | string }>(
+			`INSERT INTO users (username, pin_hash)
+			 VALUES ($1, 'test-hash')
+			 ON CONFLICT (username) DO UPDATE SET pin_hash = EXCLUDED.pin_hash
+			 RETURNING id`,
+			[TEST_USERNAME]
+		);
 		const userRow = userResult.rows[0];
 		if (!userRow) {
-			throw new Error('Cannot run tags service tests without at least one user');
+			throw new Error('Failed to create test user for tags service test');
 		}
 
 		const userId = Number(userRow.id);
