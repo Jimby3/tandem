@@ -10,10 +10,12 @@ const cacheOpen = vi.fn(() =>
 		addAll: cacheAddAll
 	})
 );
-const cacheKeys = vi.fn(() => Promise.resolve([]));
+const cacheKeys = vi.fn(() => Promise.resolve<string[]>([]));
 const cacheDelete = vi.fn(() => Promise.resolve(true));
-const cacheMatch = vi.fn(() => Promise.resolve(undefined));
-const matchAll = vi.fn(() => Promise.resolve([]));
+const cacheMatch = vi.fn(() => Promise.resolve<Response | undefined>(undefined));
+
+type StubClient = { url: string; navigate?: (url: string) => void; focus?: () => Promise<void> };
+const matchAll = vi.fn(() => Promise.resolve<StubClient[]>([]));
 const openWindow = vi.fn(() => Promise.resolve(undefined));
 const claim = vi.fn(() => Promise.resolve());
 const skipWaiting = vi.fn();
@@ -83,21 +85,18 @@ beforeEach(async () => {
 		delete: cacheDelete,
 		match: cacheMatch
 	});
-	vi.stubGlobal('clients', {
-		matchAll,
-		openWindow
-	});
 	vi.stubGlobal('fetch', fetchMock);
 	vi.stubGlobal('self', {
 		location: { origin: 'http://localhost' },
 		registration: { showNotification },
-		clients: { claim },
+		clients: { claim, matchAll, openWindow },
 		skipWaiting,
 		addEventListener: (eventName: string, handler: ServiceWorkerHandler) => {
 			handlers.set(eventName, handler);
 		}
 	});
 
+	// @ts-expect-error — sw.js is a classic service-worker script, imported for its side effects
 	await import('../../../static/sw.js');
 });
 

@@ -43,7 +43,7 @@
 				alt={title}
 				loading="lazy"
 			/>
-			<div class="absolute inset-0 bg-gradient-to-t from-stone-900 via-stone-900/40 to-transparent" />
+			<div class="absolute inset-0 bg-gradient-to-t from-stone-900 via-stone-900/40 to-transparent"></div>
 			<div class="absolute bottom-0 left-0 right-0 p-4">
 				<div class="flex items-end justify-between gap-2">
 					<h3 class="text-lg font-bold leading-tight text-white drop-shadow">{title}</h3>

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { Activity } from '$lib/types.js';
 
 const { withFallbackMyScore } = await import('./activity-score-state.js');
 
-function buildActivity(overrides: Record<string, unknown> = {}) {
+function buildActivity(overrides: Partial<Activity> = {}): Activity {
 	return {
 		id: 1,
 		title: 'Movie night',
