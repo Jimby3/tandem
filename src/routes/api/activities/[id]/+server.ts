@@ -5,14 +5,13 @@ import { emit } from '$lib/server/socket.js';
 
 const effortLevelSchema = z.enum(['low', 'medium', 'high']);
 const locationTypeSchema = z.enum(['home', 'out']);
-const activityStatusSchema = z.enum(['scoring', 'ready', 'scheduled', 'done', 'archived']);
 
 const updateActivitySchema = z.object({
 title: z.string().min(1).optional(),
 description: z.string().nullable().optional(),
 effort_level: effortLevelSchema.optional(),
 location_type: locationTypeSchema.optional(),
-status: activityStatusSchema.optional(),
+is_repeatable: z.boolean().optional(),
 duration_minutes: z.number().int().positive().nullable().optional(),
 photo_url: z.string().url().nullable().optional(),
 scheduled_for: z.string().datetime().nullable().optional(),

@@ -108,7 +108,7 @@ await cleanupTestData();
 });
 
 describe('activities service', () => {
-it('createActivity stores tags and defaults status to scoring', async () => {
+	it('createActivity stores tags and defaults status to scoring', async () => {
 const userId = await createUser(`${TEST_PREFIX}-creator`);
 
 const activity = await createActivity({
@@ -120,21 +120,23 @@ created_by: userId,
 tags: [`${TEST_PREFIX}-Focus`, `${TEST_PREFIX}-focus`, `${TEST_PREFIX}-fun`]
 });
 
-expect(activity.status).toBe('scoring');
-expect(activity.tags).toEqual([`${TEST_PREFIX}-focus`, `${TEST_PREFIX}-fun`]);
+		expect(activity.status).toBe('scoring');
+		expect(activity.is_repeatable).toBe(true);
+		expect(activity.tags).toEqual([`${TEST_PREFIX}-focus`, `${TEST_PREFIX}-fun`]);
 expect(activity.avg_score).toBe(null);
 expect(activity.score_count).toBe(0);
 expect(activity.my_score).toBe(null);
 expect(activity.partner_score).toBe(null);
 
 const fetched = await getActivity(activity.id);
-expect(fetched).toMatchObject({
-id: activity.id,
-title: `${TEST_PREFIX}-create`,
-status: 'scoring',
-tags: [`${TEST_PREFIX}-focus`, `${TEST_PREFIX}-fun`]
-});
-});
+		expect(fetched).toMatchObject({
+			id: activity.id,
+			title: `${TEST_PREFIX}-create`,
+			status: 'scoring',
+			is_repeatable: true,
+			tags: [`${TEST_PREFIX}-focus`, `${TEST_PREFIX}-fun`]
+		});
+	});
 
 it('getActivities supports effort/location/status/tag filters', async () => {
 const userId = await createUser(`${TEST_PREFIX}-filters`);
@@ -242,20 +244,22 @@ created_by: userId,
 tags: [`${TEST_PREFIX}-old-a`, `${TEST_PREFIX}-old-b`]
 });
 
-const updated = await updateActivity(activity.id, {
-title: `${TEST_PREFIX}-updated`,
-description: 'changed',
-tags: [`${TEST_PREFIX}-new`]
-});
+		const updated = await updateActivity(activity.id, {
+			title: `${TEST_PREFIX}-updated`,
+			description: 'changed',
+			is_repeatable: false,
+			tags: [`${TEST_PREFIX}-new`]
+		});
 
 expect(updated).toMatchObject({
 id: activity.id,
 title: `${TEST_PREFIX}-updated`,
-description: 'changed',
-effort_level: 'low',
-location_type: 'home',
-tags: [`${TEST_PREFIX}-new`]
-});
+			description: 'changed',
+			effort_level: 'low',
+			location_type: 'home',
+			is_repeatable: false,
+			tags: [`${TEST_PREFIX}-new`]
+		});
 
 const oldTags = await getActivities({ tags: [`${TEST_PREFIX}-old-a`] });
 expect(oldTags).toHaveLength(0);

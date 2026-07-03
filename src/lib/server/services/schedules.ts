@@ -315,8 +315,15 @@ export async function completeOverdueSchedules(): Promise<number> {
 		),
 		updated_activities AS (
 			UPDATE activities
-			SET status = 'done'::activity_status,
-				completed_at = COALESCE(completed_at, NOW())
+			SET status = CASE
+					WHEN is_repeatable THEN 'ready'::activity_status
+					ELSE 'done'::activity_status
+				END,
+				completed_at = NOW(),
+				archived_at = CASE
+					WHEN is_repeatable THEN NULL
+					ELSE archived_at
+				END
 			WHERE id IN (SELECT DISTINCT activity_id FROM completed)
 		)
 		SELECT COUNT(*)::int AS updated_count

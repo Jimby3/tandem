@@ -66,11 +66,11 @@ if (!databaseUrl) {
 
 			await runMigrations();
 			let result = await pool.query('SELECT COUNT(*)::int AS count FROM _migrations');
-			expect(result.rows[0].count).toBe(9);
+			expect(result.rows[0].count).toBe(11);
 
 			await runMigrations();
 			result = await pool.query('SELECT COUNT(*)::int AS count FROM _migrations');
-			expect(result.rows[0].count).toBe(9);
+			expect(result.rows[0].count).toBe(11);
 		});
 
 		it('_migrations table tracks applied files', async () => {
@@ -87,7 +87,9 @@ if (!databaseUrl) {
 				{ filename: '006_drop_legacy_deletion_request_unique.sql' },
 				{ filename: '007_decision_engine_tables.sql' },
 				{ filename: '008_schedules.sql' },
-				{ filename: '009_notifications.sql' }
+				{ filename: '009_notifications.sql' },
+				{ filename: '011_suggestions.sql' },
+				{ filename: '012_activity_repeatable.sql' }
 			]);
 		});
 

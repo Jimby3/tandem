@@ -15,6 +15,7 @@ interface ActivityRow {
 	description: string | null;
 	effort_level: Activity['effort_level'];
 	location_type: Activity['location_type'];
+	is_repeatable: boolean;
 	status: ActivityStatus;
 	created_by_user_id: number | string;
 	duration_minutes: number | string | null;
@@ -43,6 +44,7 @@ const activitySelect = `
 		a.description,
 		a.effort_level,
 		a.location_type,
+		a.is_repeatable,
 		a.status,
 		a.created_by_user_id,
 		a.duration_minutes,
@@ -110,6 +112,7 @@ function mapActivityRow(row: ActivityRow): Activity {
 		description: row.description,
 		effort_level: row.effort_level,
 		location_type: row.location_type,
+		is_repeatable: row.is_repeatable,
 		status: row.status,
 		created_by: parseId(row.created_by_user_id, 'created_by_user_id'),
 		duration_minutes: parseNullableNumber(row.duration_minutes, 'duration_minutes'),
@@ -164,19 +167,21 @@ export async function createActivity(input: CreateActivityInput): Promise<Activi
 				description,
 				effort_level,
 				location_type,
+				is_repeatable,
 				status,
 				created_by_user_id,
 				duration_minutes,
 				photo_url,
 				scheduled_for
 			)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			RETURNING id`,
 			[
 				input.title,
 				input.description ?? null,
 				input.effort_level,
 				input.location_type,
+				input.is_repeatable ?? true,
 				status,
 				input.created_by,
 				input.duration_minutes ?? null,
@@ -285,6 +290,7 @@ export async function updateActivity(id: number, input: UpdateActivityInput): Pr
 		['description', 'description'],
 		['effort_level', 'effort_level'],
 		['location_type', 'location_type'],
+		['is_repeatable', 'is_repeatable'],
 		['status', 'status'],
 		['duration_minutes', 'duration_minutes'],
 		['photo_url', 'photo_url'],

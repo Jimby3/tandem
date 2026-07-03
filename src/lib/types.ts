@@ -21,6 +21,7 @@ export interface Activity {
 	description: string | null;
 	effort_level: EffortLevel;
 	location_type: LocationType;
+	is_repeatable?: boolean;
 	status: ActivityStatus;
 	created_by: number;
 	duration_minutes: number | null;
@@ -42,6 +43,7 @@ export interface CreateActivityInput {
 	description?: string | null;
 	effort_level: EffortLevel;
 	location_type: LocationType;
+	is_repeatable?: boolean;
 	status?: ActivityStatus;
 	created_by: number;
 	duration_minutes?: number | null;
@@ -55,6 +57,7 @@ export interface UpdateActivityInput {
 	description?: string | null;
 	effort_level?: EffortLevel;
 	location_type?: LocationType;
+	is_repeatable?: boolean;
 	status?: ActivityStatus;
 	duration_minutes?: number | null;
 	photo_url?: string | null;

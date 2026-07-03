@@ -104,28 +104,30 @@ expect(response.status).toBe(400);
 await expect(response.json()).resolves.toEqual({ error: 'Invalid query parameters' });
 });
 
-it('POST /api/activities creates an activity and emits activityCreated', async () => {
-mocks.createActivity.mockResolvedValue({ id: 9, title: 'Cook' });
+	it('POST /api/activities creates an activity and emits activityCreated', async () => {
+		mocks.createActivity.mockResolvedValue({ id: 9, title: 'Cook' });
 
 const response = await postActivitiesRoute({
 locals: { user: { id: 11, username: 'bob' } },
 request: new Request('http://localhost/api/activities', {
 method: 'POST',
-body: JSON.stringify({
-title: 'Cook',
-effort_level: 'medium',
-location_type: 'home',
-status: 'ready'
-})
-})
-} as never);
+				body: JSON.stringify({
+					title: 'Cook',
+					effort_level: 'medium',
+					location_type: 'home',
+					status: 'ready',
+					is_repeatable: false
+				})
+			})
+		} as never);
 
 expect(response.status).toBe(201);
 expect(mocks.createActivity).toHaveBeenCalledWith(
 expect.objectContaining({ title: 'Cook', created_by: 11 })
 );
-const [[createPayload]] = mocks.createActivity.mock.calls as [[Record<string, unknown>]];
-expect(createPayload).not.toHaveProperty('status');
+		const [[createPayload]] = mocks.createActivity.mock.calls as [[Record<string, unknown>]];
+		expect(createPayload).not.toHaveProperty('status');
+		expect(createPayload).toEqual(expect.objectContaining({ is_repeatable: false }));
 expect(mocks.emit).toHaveBeenCalledWith('activityCreated', { activity: { id: 9, title: 'Cook' } });
 await expect(response.json()).resolves.toEqual({ activity: { id: 9, title: 'Cook' } });
 });
@@ -140,20 +142,20 @@ expect(response.status).toBe(400);
 await expect(response.json()).resolves.toEqual({ error: 'Invalid activity id' });
 });
 
-it('PATCH /api/activities/[id] updates an activity and emits activityUpdated', async () => {
-mocks.updateActivity.mockResolvedValue({ id: 2, title: 'Updated' });
+	it('PATCH /api/activities/[id] updates an activity and emits activityUpdated', async () => {
+		mocks.updateActivity.mockResolvedValue({ id: 2, title: 'Updated' });
 
 const response = await patchActivityRoute({
 locals: { user: { id: 7, username: 'alice' } },
 params: { id: '2' },
-request: new Request('http://localhost/api/activities/2', {
-method: 'PATCH',
-body: JSON.stringify({ title: 'Updated', status: 'archived' })
-})
-} as never);
+			request: new Request('http://localhost/api/activities/2', {
+				method: 'PATCH',
+				body: JSON.stringify({ title: 'Updated', status: 'archived', is_repeatable: false })
+			})
+		} as never);
 
 expect(response.status).toBe(200);
-expect(mocks.updateActivity).toHaveBeenCalledWith(2, { title: 'Updated' });
+		expect(mocks.updateActivity).toHaveBeenCalledWith(2, { title: 'Updated', is_repeatable: false });
 expect(mocks.emit).toHaveBeenCalledWith('activityUpdated', { activity: { id: 2, title: 'Updated' } });
 await expect(response.json()).resolves.toEqual({ activity: { id: 2, title: 'Updated' } });
 });

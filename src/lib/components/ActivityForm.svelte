@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
 	import type {
-		ActivityStatus,
 		CreateActivityInput,
 		EffortLevel,
 		LocationType,
@@ -21,7 +20,7 @@
 		| 'description'
 		| 'effort_level'
 		| 'location_type'
-		| 'status'
+		| 'is_repeatable'
 		| 'duration_minutes'
 		| 'photo_url'
 		| 'scheduled_for'
@@ -34,7 +33,7 @@
 		description: string | null;
 		effort_level: EffortLevel;
 		location_type: LocationType;
-		status: ActivityStatus;
+		is_repeatable: boolean;
 		duration_minutes: number | null;
 		photo_url: string | null;
 		scheduled_for: string | null;
@@ -62,7 +61,7 @@
 	let description = '';
 	let effort_level: EffortLevel = 'medium';
 	let location_type: LocationType = 'home';
-	let status: ActivityStatus = 'scoring';
+	let is_repeatable = true;
 	let duration_minutes = '';
 	let photo_url = '';
 	let scheduled_for = '';
@@ -73,7 +72,7 @@
 	$: description = value.description ?? '';
 	$: effort_level = value.effort_level ?? value.effort ?? 'medium';
 	$: location_type = value.location_type ?? value.location ?? 'home';
-	$: status = value.status ?? 'scoring';
+	$: is_repeatable = value.is_repeatable ?? true;
 	$: duration_minutes = value.duration_minutes ? `${value.duration_minutes}` : '';
 	$: photo_url = value.photo_url ?? '';
 	$: scheduled_for = toLocalDatetimeInput(value.scheduled_for);
@@ -130,7 +129,7 @@
 			description: description.trim().length > 0 ? description.trim() : null,
 			effort_level,
 			location_type,
-			status,
+			is_repeatable,
 			duration_minutes: duration_minutes.trim().length > 0 ? Number(duration_minutes) : null,
 			photo_url: photo_url.trim().length > 0 ? photo_url.trim() : null,
 			scheduled_for: scheduled_for.trim().length > 0 ? scheduled_for : null,
@@ -216,6 +215,19 @@
 				</button>
 			{/each}
 		</div>
+	</div>
+
+	<div class="space-y-2">
+		<label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-stone-700 bg-stone-900/40 px-3 py-2">
+			<div class="space-y-0.5">
+				<span class="text-sm text-stone-200">Repeatable activity</span>
+				<p class="text-xs text-stone-500">Keep this available after completion.</p>
+			</div>
+			<input type="checkbox" class="h-5 w-5 accent-warm-500" bind:checked={is_repeatable} />
+		</label>
+		{#if !is_repeatable}
+			<p class="text-xs text-stone-500">One-time activities stop resurfacing after completion.</p>
+		{/if}
 	</div>
 
 	<div class="space-y-1">

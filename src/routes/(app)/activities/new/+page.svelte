@@ -2,14 +2,14 @@
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import ActivityForm from '$lib/components/ActivityForm.svelte';
-	import type { ActivityStatus, EffortLevel, LocationType } from '$lib/types.js';
+	import type { EffortLevel, LocationType } from '$lib/types.js';
 
 	type ActivityFormSubmitPayload = {
 		title: string;
 		description: string | null;
 		effort_level: EffortLevel;
 		location_type: LocationType;
-		status: ActivityStatus;
+		is_repeatable: boolean;
 		duration_minutes: number | null;
 		photo_url: string | null;
 		scheduled_for: string | null;

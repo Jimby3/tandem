@@ -505,7 +505,7 @@ if (!databaseUrl) {
 			await expect(getPendingSchedules(meId)).resolves.toHaveLength(0);
 		});
 
-		it('completeOverdueSchedules marks accepted overdue schedules completed and activities done', async () => {
+		it('completeOverdueSchedules marks accepted overdue schedules completed and keeps repeatable activities ready', async () => {
 			const [creatorId, proposerId] = await Promise.all([
 				createUser(`${TEST_PREFIX}-creator-overdue`),
 				createUser(`${TEST_PREFIX}-proposer-overdue`)
@@ -555,9 +555,38 @@ if (!databaseUrl) {
 				{ id: futureSchedule.id, status: 'accepted' }
 			]);
 			const completedOverdueActivity = await getActivity(overdueActivity.id);
-			expect(completedOverdueActivity?.status).toBe('done');
+			expect(completedOverdueActivity?.status).toBe('ready');
 			expect(completedOverdueActivity?.completed_at).not.toBe(null);
 			expect((await getActivity(futureActivity.id))?.status).toBe('scheduled');
+		});
+
+		it('completeOverdueSchedules keeps non-repeatable overdue activities done', async () => {
+			const [creatorId, proposerId] = await Promise.all([
+				createUser(`${TEST_PREFIX}-creator-onetime-overdue`),
+				createUser(`${TEST_PREFIX}-proposer-onetime-overdue`)
+			]);
+			const oneTimeActivity = await createActivity({
+				title: `${TEST_PREFIX}-overdue-onetime`,
+				effort_level: 'low',
+				location_type: 'home',
+				status: 'ready',
+				is_repeatable: false,
+				created_by: creatorId
+			});
+
+			const overdueSchedule = await proposeSchedule({
+				activityId: oneTimeActivity.id,
+				proposedBy: proposerId,
+				proposedTime: new Date(Date.now() - 20 * 60 * 1000)
+			});
+			await acceptSchedule(overdueSchedule.id);
+
+			const updatedCount = await completeOverdueSchedules();
+			expect(updatedCount).toBe(1);
+
+			const completedOneTimeActivity = await getActivity(oneTimeActivity.id);
+			expect(completedOneTimeActivity?.status).toBe('done');
+			expect(completedOneTimeActivity?.completed_at).not.toBe(null);
 		});
 	});
 }
