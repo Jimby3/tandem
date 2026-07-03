@@ -6,6 +6,7 @@
 	import ScoreInput from '$lib/components/ScoreInput.svelte';
 	import { formatTimeZoneLabel } from '$lib/timezone.js';
 	import type { Activity, EffortLevel, LocationType } from '$lib/types.js';
+	import { withFallbackMyScore } from './activity-score-state.js';
 	import { buildScheduleProposalPayload } from './schedule-proposal.js';
 
 	type ActivityFormSubmitPayload = {
@@ -13,6 +14,7 @@
 		description: string | null;
 		effort_level: EffortLevel;
 		location_type: LocationType;
+		is_repeatable: boolean;
 		duration_minutes: number | null;
 		photo_url: string | null;
 		scheduled_for: string | null;
@@ -58,7 +60,7 @@
 		availableTags = payload.tags?.map((tag) => tag.name) ?? [];
 	}
 
-	async function refreshActivity() {
+	async function refreshActivity(fallbackMyScore: number | null = null) {
 		const response = await fetch(`/api/activities/${activity.id}`);
 		if (!response.ok) {
 			errorMessage = 'Failed to refresh activity.';
@@ -71,7 +73,7 @@
 			return;
 		}
 
-		activity = payload.activity;
+		activity = withFallbackMyScore(payload.activity, fallbackMyScore);
 	}
 
 	async function handleScore(event: CustomEvent<{ score: number }>) {
@@ -93,7 +95,11 @@
 				return;
 			}
 
-			await refreshActivity();
+			const payload = (await response.json()) as { score?: { score?: unknown } };
+			const submittedScore =
+				typeof payload.score?.score === 'number' ? payload.score.score : event.detail.score;
+			activity = withFallbackMyScore(activity, submittedScore);
+			await refreshActivity(submittedScore);
 		} finally {
 			submittingScore = false;
 		}
