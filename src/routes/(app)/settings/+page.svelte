@@ -8,7 +8,14 @@
 		username: string;
 		notifications_enabled: boolean;
 		has_calendar: boolean;
+		partner_username: string | null;
 	} | null;
+
+	type TagSummary = {
+		id: number;
+		name: string;
+		usage_count: number;
+	};
 
 	type PageData = {
 		user: UserProfile;
@@ -28,11 +35,20 @@
 	let logoutError = '';
 	let calendarSuccessBanner = data.calendarSuccess;
 	let calendarErrorBanner = data.calendarError;
+	let tags: TagSummary[] = [];
+	let tagDrafts: Record<number, string> = {};
+	let tagsLoading = false;
+	let tagsError = '';
+	let tagsSuccess = '';
+	let renamingTagId: number | null = null;
+	let deletingTagId: number | null = null;
 	$: notificationsEnabled = data.user?.notifications_enabled ?? false;
 	$: hasLoadedUser = Boolean(data.user);
 	$: hasCalendar = data.user?.has_calendar ?? data.calendarConnected;
 
 	onMount(() => {
+		void loadTags();
+
 		const currentUrl = new URL(window.location.href);
 		const hadCalendarFlags =
 			currentUrl.searchParams.has('calendar') || currentUrl.searchParams.has('error');
@@ -45,6 +61,123 @@
 		const nextUrl = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
 		window.history.replaceState(window.history.state, '', nextUrl);
 	});
+
+	function setTagDraft(tagId: number, nextName: string) {
+		tagDrafts = { ...tagDrafts, [tagId]: nextName };
+	}
+
+	function hydrateTagDrafts(nextTags: TagSummary[]) {
+		const drafts: Record<number, string> = {};
+		for (const tag of nextTags) {
+			drafts[tag.id] = tag.name;
+		}
+		tagDrafts = drafts;
+	}
+
+	function canSaveTag(tag: TagSummary) {
+		const draft = tagDrafts[tag.id];
+		if (!draft || draft.trim().length === 0) {
+			return false;
+		}
+
+		return draft.trim().toLowerCase() !== tag.name;
+	}
+
+	function isTagBusy(tagId: number) {
+		return renamingTagId === tagId || deletingTagId === tagId;
+	}
+
+	function formatUsageCount(count: number) {
+		return count === 1 ? '1 activity' : `${count} activities`;
+	}
+
+	async function loadTags() {
+		tagsLoading = true;
+		tagsError = '';
+
+		try {
+			const response = await fetch('/api/tags', {
+				credentials: 'same-origin'
+			});
+			if (!response.ok) {
+				tagsError = 'Unable to load tags.';
+				return;
+			}
+
+			const payload = (await response.json()) as { tags?: TagSummary[] };
+			tags = payload.tags ?? [];
+			hydrateTagDrafts(tags);
+		} catch (error) {
+			tagsError = 'Unable to load tags.';
+			console.error('Failed to load tags for settings:', error);
+		} finally {
+			tagsLoading = false;
+		}
+	}
+
+	async function saveTagRename(tagId: number) {
+		const draft = tagDrafts[tagId]?.trim();
+		if (!draft) {
+			tagsError = 'Tag name cannot be empty.';
+			return;
+		}
+
+		renamingTagId = tagId;
+		tagsError = '';
+		tagsSuccess = '';
+
+		try {
+			const response = await fetch(`/api/tags/${tagId}`, {
+				method: 'PATCH',
+				credentials: 'same-origin',
+				headers: {
+					'Content-Type': 'application/json'
+				},
+				body: JSON.stringify({ name: draft })
+			});
+			if (!response.ok) {
+				tagsError = 'Unable to rename tag.';
+				return;
+			}
+
+			tagsSuccess = 'Tag updated.';
+			await loadTags();
+		} catch (error) {
+			tagsError = 'Unable to rename tag.';
+			console.error('Failed to rename tag:', error);
+		} finally {
+			renamingTagId = null;
+		}
+	}
+
+	async function removeTag(tag: TagSummary) {
+		if (!window.confirm(`Delete "${tag.name}"? This removes it from all activities.`)) {
+			return;
+		}
+
+		deletingTagId = tag.id;
+		tagsError = '';
+		tagsSuccess = '';
+
+		try {
+			const response = await fetch(`/api/tags/${tag.id}`, {
+				method: 'DELETE',
+				credentials: 'same-origin'
+			});
+			if (!response.ok) {
+				tagsError = 'Unable to delete tag.';
+				return;
+			}
+
+			tagsSuccess = 'Tag deleted.';
+			await loadTags();
+		} catch (error) {
+			tagsError = 'Unable to delete tag.';
+			console.error('Failed to delete tag:', error);
+		} finally {
+			deletingTagId = null;
+		}
+	}
 
 	async function toggleNotifications(event: Event) {
 		if (!hasLoadedUser) {
@@ -218,6 +351,10 @@
 			Signed in as
 			<span class="font-medium text-stone-200">{data.user?.username ?? 'Unknown'}</span>
 		</p>
+		<p class="text-stone-400">
+			Partner
+			<span class="font-medium text-stone-200">{data.user?.partner_username ?? 'No partner connected yet'}</span>
+		</p>
 		{#if !hasLoadedUser}
 			<p class="text-xs text-red-400">
 				Unable to load account settings. Sign out and sign in again to continue.
@@ -280,6 +417,64 @@
 		{/if}
 		{#if importError}
 			<p class="text-xs text-red-400">{importError}</p>
+		{/if}
+	</section>
+
+	<section class="card space-y-4 p-4">
+		<h2 class="font-semibold text-stone-200">Tag management</h2>
+		<p class="text-xs text-stone-500">Rename or delete tags globally across all activities.</p>
+		{#if tagsSuccess}
+			<p class="text-xs text-emerald-400">{tagsSuccess}</p>
+		{/if}
+		{#if tagsError}
+			<p class="text-xs text-red-400">{tagsError}</p>
+		{/if}
+		{#if tagsLoading && tags.length === 0}
+			<p class="text-sm text-stone-400">Loading tags…</p>
+		{:else if tags.length === 0}
+			<p class="text-sm text-stone-400">No tags found yet.</p>
+		{:else}
+			<div class="space-y-2">
+				{#each tags as tag (tag.id)}
+					<div class="rounded-xl border border-stone-700 bg-stone-900/70 p-3">
+						<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+							<div class="flex-1 space-y-1">
+								<input
+									class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 focus:border-warm-400 focus:outline-none"
+									type="text"
+									value={tagDrafts[tag.id] ?? tag.name}
+									on:input={(event) => {
+										const input = event.currentTarget;
+										if (input instanceof HTMLInputElement) {
+											setTagDraft(tag.id, input.value);
+										}
+									}}
+									disabled={isTagBusy(tag.id)}
+								/>
+								<p class="text-xs text-stone-500">{formatUsageCount(tag.usage_count)}</p>
+							</div>
+							<div class="flex gap-2">
+								<button
+									type="button"
+									class="btn-ghost text-sm"
+									on:click={() => saveTagRename(tag.id)}
+									disabled={!canSaveTag(tag) || isTagBusy(tag.id)}
+								>
+									{renamingTagId === tag.id ? 'Saving…' : 'Save'}
+								</button>
+								<button
+									type="button"
+									class="text-sm text-red-400 transition hover:text-red-300"
+									on:click={() => removeTag(tag)}
+									disabled={isTagBusy(tag.id)}
+								>
+									{deletingTagId === tag.id ? 'Deleting…' : 'Delete'}
+								</button>
+							</div>
+						</div>
+					</div>
+				{/each}
+			</div>
 		{/if}
 	</section>
 

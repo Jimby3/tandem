@@ -23,7 +23,8 @@ describe('settings page load', () => {
 			id: 3,
 			username: 'alice',
 			notifications_enabled: false,
-			has_calendar: true
+			has_calendar: true,
+			partner_username: 'bob'
 		};
 		fetchMock.mockResolvedValueOnce({
 			ok: true,

@@ -5,6 +5,7 @@ type UserSettingsProfile = {
 	username: string;
 	notifications_enabled: boolean;
 	has_calendar: boolean;
+	partner_username: string | null;
 };
 
 export const load: PageLoad = async ({ fetch, url }) => {
