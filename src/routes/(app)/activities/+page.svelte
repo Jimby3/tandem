@@ -75,10 +75,12 @@
 <section class="mx-auto max-w-3xl space-y-4 px-4 pb-24 pt-8">
 	<div class="flex items-center justify-between">
 		<div>
-			<p class="text-sm uppercase tracking-[0.2em] text-warm-300">Activities</p>
 			<h1 class="text-3xl font-semibold">Activities</h1>
 		</div>
-		<a class="btn-primary" href="/activities/new">+ Add</a>
+		<div class="flex items-center gap-2">
+			<a class="btn-ghost text-sm" href="/activities/archive">Archive</a>
+			<a class="btn-primary" href="/activities/new">+ Add</a>
+		</div>
 	</div>
 
 	<FilterBar {filters} {availableTags} on:change={handleFilterChange} />
