@@ -112,7 +112,6 @@
 
 <section class="mx-auto max-w-3xl space-y-4 px-4 pb-24 pt-8">
 	<div class="space-y-1">
-		<p class="text-sm uppercase tracking-[0.2em] text-warm-300">Requests</p>
 		<h1 class="text-3xl font-semibold text-stone-100">Requests</h1>
 	</div>
 

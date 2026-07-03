@@ -82,7 +82,6 @@ detachSocketHandlers?.();
 
 <section class="mx-auto flex min-h-[calc(100dvh-5rem)] max-w-3xl flex-col justify-center space-y-4 px-4 pb-24 pt-8">
 <div class="space-y-1">
-<p class="text-sm uppercase tracking-[0.2em] text-warm-300">Home</p>
 <h1 class="text-3xl font-semibold text-stone-100">Home</h1>
 </div>
 
