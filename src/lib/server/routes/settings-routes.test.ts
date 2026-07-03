@@ -113,13 +113,14 @@ describe('settings routes', () => {
 		expect(response.status).toBe(404);
 		expect(mocks.query).toHaveBeenCalledTimes(1);
 		expect(mocks.query.mock.calls[0]?.[0]).toEqual(expect.stringContaining('google_calendar_token IS NOT NULL'));
+		expect(mocks.query.mock.calls[0]?.[0]).toEqual(expect.stringContaining('lower(partner_user.username)'));
 		expect(mocks.query.mock.calls[0]?.[1]).toEqual([3]);
 		await expect(response.json()).resolves.toEqual({ error: 'User not found' });
 	});
 
 	it('GET /api/me returns current user profile data', async () => {
 		mocks.query.mockResolvedValue({
-			rows: [{ id: 3, username: 'alice', notifications_enabled: false, has_calendar: true }]
+			rows: [{ id: 3, username: 'alice', notifications_enabled: false, has_calendar: true, partner_username: 'bob' }]
 		});
 
 		const response = await getMeRoute({
@@ -129,12 +130,14 @@ describe('settings routes', () => {
 		expect(response.status).toBe(200);
 		expect(mocks.query).toHaveBeenCalledTimes(1);
 		expect(mocks.query.mock.calls[0]?.[0]).toEqual(expect.stringContaining('google_calendar_token IS NOT NULL'));
+		expect(mocks.query.mock.calls[0]?.[0]).toEqual(expect.stringContaining('lower(partner_user.username)'));
 		expect(mocks.query.mock.calls[0]?.[1]).toEqual([3]);
 		await expect(response.json()).resolves.toEqual({
 			id: 3,
 			username: 'alice',
 			notifications_enabled: false,
-			has_calendar: true
+			has_calendar: true,
+			partner_username: 'bob'
 		});
 	});
 });

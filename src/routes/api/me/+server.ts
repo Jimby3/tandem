@@ -7,6 +7,7 @@ type MeRow = {
 	username: string;
 	notifications_enabled: boolean;
 	has_calendar: boolean;
+	partner_username: string | null;
 };
 
 export const GET: RequestHandler = async ({ locals }) => {
@@ -16,12 +17,21 @@ export const GET: RequestHandler = async ({ locals }) => {
 
 	const result = await query<MeRow>(
 		`SELECT
-			id,
-			username,
-			notifications_enabled,
-			(google_calendar_token IS NOT NULL) AS has_calendar
-		 FROM users
-		 WHERE id = $1`,
+			u.id,
+			u.username,
+			u.notifications_enabled,
+			(u.google_calendar_token IS NOT NULL) AS has_calendar,
+			partner.partner_username
+		 FROM users u
+		 LEFT JOIN LATERAL (
+			SELECT partner_user.username AS partner_username
+			FROM users partner_user
+			WHERE partner_user.id != u.id
+				AND lower(partner_user.username) != lower(u.username)
+			ORDER BY partner_user.id DESC
+			LIMIT 1
+		 ) partner ON TRUE
+		 WHERE u.id = $1`,
 		[locals.user.id]
 	);
 	const user = result.rows[0];
@@ -33,6 +43,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 		id: user.id,
 		username: user.username,
 		notifications_enabled: user.notifications_enabled,
-		has_calendar: Boolean(user.has_calendar)
+		has_calendar: Boolean(user.has_calendar),
+		partner_username: user.partner_username ?? null
 	});
 };
