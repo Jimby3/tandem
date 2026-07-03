@@ -52,7 +52,7 @@ describe('decision mode implementations', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('activitiesMode fetches ready activities, defaults user_id, and maps decision items', async () => {
+	it('activitiesMode fetches ready activities from the shared pool and maps decision items', async () => {
 		mocks.getActivities.mockResolvedValue([
 			buildActivity({
 				id: 42,
@@ -67,7 +67,7 @@ describe('decision mode implementations', () => {
 			}),
 			buildActivity({
 				id: 43,
-				title: 'Should Be Filtered Out',
+				title: 'Also Available',
 				created_by: 2
 			})
 		]);
@@ -78,7 +78,7 @@ describe('decision mode implementations', () => {
 		expect(activitiesMode.type).toBe('activities');
 		expect(activitiesMode.label).toBe('Pick an Activity');
 		expect(mocks.getActivities).toHaveBeenCalledWith({ status: 'ready' });
-		expect(items).toHaveLength(1);
+		expect(items).toHaveLength(2);
 		expect(items[0]).toMatchObject({
 			mode: 'activities',
 			item_id: 42,
@@ -100,7 +100,7 @@ describe('decision mode implementations', () => {
 		expect(items[0]?.item_data).not.toHaveProperty('status');
 	});
 
-	it('activitiesMode uses provided user_id and logs winner title', async () => {
+	it('activitiesMode keeps all ready activities available regardless of user_id filter and logs winner title', async () => {
 		mocks.getActivities.mockResolvedValue([
 			buildActivity({ id: 50, title: 'For user 7', created_by: 7 }),
 			buildActivity({ id: 51, title: 'For user 1', created_by: 1 })
@@ -110,8 +110,7 @@ describe('decision mode implementations', () => {
 
 		const items = await activitiesMode.fetchItems({ user_id: '7' });
 		expect(mocks.getActivities).toHaveBeenCalledWith({ status: 'ready' });
-		expect(items).toHaveLength(1);
-		expect(items[0]?.item_id).toBe(50);
+		expect(items).toHaveLength(2);
 
 		const winner: DecisionItem = {
 			id: 5,
@@ -128,7 +127,7 @@ describe('decision mode implementations', () => {
 		expect(consoleInfoSpy).toHaveBeenCalledWith('Activities winner: Board Game Night');
 	});
 
-	it('activitiesMode falls back to default user_id when provided value is not strictly numeric', async () => {
+	it('activitiesMode ignores invalid user_id filter and still returns all ready activities', async () => {
 		mocks.getActivities.mockResolvedValue([
 			buildActivity({ id: 61, created_by: 1 }),
 			buildActivity({ id: 62, created_by: 7 })
@@ -137,8 +136,7 @@ describe('decision mode implementations', () => {
 
 		const items = await activitiesMode.fetchItems({ user_id: '7abc' });
 
-		expect(items).toHaveLength(1);
-		expect(items[0]?.item_id).toBe(61);
+		expect(items).toHaveLength(2);
 	});
 
 	it('watchMode returns Plex items and logs winner title', async () => {

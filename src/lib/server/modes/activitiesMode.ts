@@ -3,26 +3,6 @@ import { getActivities } from '$lib/server/services/activities.js';
 
 type DecisionModeItem = Omit<DecisionItem, 'id' | 'session_id'>;
 
-function resolveUserId(filters: Record<string, unknown>) {
-	const rawUserId = filters.user_id;
-
-	if (typeof rawUserId === 'number' && Number.isSafeInteger(rawUserId) && rawUserId > 0) {
-		return rawUserId;
-	}
-
-	if (typeof rawUserId === 'string') {
-		const normalizedUserId = rawUserId.trim();
-		if (/^[1-9]\d*$/.test(normalizedUserId)) {
-			const parsedUserId = Number(normalizedUserId);
-			if (Number.isSafeInteger(parsedUserId)) {
-				return parsedUserId;
-			}
-		}
-	}
-
-	return 1;
-}
-
 function getWinnerTitle(winner: DecisionItem) {
 	const title = winner.item_data.title;
 	return typeof title === 'string' && title.trim().length > 0 ? title : 'Unknown activity';
@@ -31,11 +11,9 @@ function getWinnerTitle(winner: DecisionItem) {
 export const activitiesMode: DecisionModeServer = {
 	type: 'activities',
 	label: 'Pick an Activity',
-	async fetchItems(filters) {
-		const userId = resolveUserId(filters);
+	async fetchItems() {
 		const activities = await getActivities({ status: 'ready' });
-		const userActivities = activities.filter((activity) => activity.created_by === userId);
-		const items: DecisionModeItem[] = userActivities.map((activity) => ({
+		const items: DecisionModeItem[] = activities.map((activity) => ({
 			mode: 'activities',
 			item_id: activity.id,
 			item_data: {
